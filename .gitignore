@@ -1,0 +1,25 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Runtime logs & local config
+*.log
+crash.log
+mp_debug.log
+face_debug.log
+relay_config.json
+settings.json
+.env
+.env.local
+
+# Release zips (upload via GitHub Releases if needed)
+StarRushPython.zip
+StarRushPython_GitHub_Repo.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.tmp
