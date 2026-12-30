@@ -307,7 +307,15 @@ class MultiplayerMenuScene(BaseScene):
 
         is_host = (net_manager.mode == "host")
         if is_host:
-            self._set_status("Share your room code — open spots auto-fill with CPUs!", (160, 255, 185))
+            if net_manager.using_relay:
+                self._set_status("ONLINE (Relay) — Share your room code to play!", (160, 255, 185))
+            elif net_manager.relay_error:
+                err_short = net_manager.relay_error
+                if len(err_short) > 68:
+                    err_short = err_short[:65] + "..."
+                self._set_status(f"LAN ONLY — Relay failed: {err_short}", (255, 165, 110))
+            else:
+                self._set_status("LAN ONLY — Share your room code on the same network.", (255, 224, 120))
         else:
             self._set_status("Connected! Waiting for host to start the match...", (160, 255, 185))
 

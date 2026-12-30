@@ -45,9 +45,11 @@ _AUTO_RELAY_TYPES = frozenset({
 
 
 def mp_log(tag: str, msg: str) -> None:
-    """Append a timestamped multiplayer diagnostic line to mp_debug.log."""
+    """Append a timestamped multiplayer diagnostic line to mp_debug.log (and echo relay/errors)."""
     ts = time.strftime("%H:%M:%S")
     line = f"[{ts}] [{tag}] {msg}\n"
+    if tag in ("RELAY", "HOST", "CLIENT") and (tag == "RELAY" or "failed" in msg.lower() or "registered" in msg.lower() or "connected via relay" in msg.lower() or "started lobby" in msg.lower()):
+        print(line, end="", flush=True)
     try:
         with _MP_LOG_LOCK:
             with open(_MP_LOG_PATH, "a", encoding="utf-8") as lf:
@@ -155,6 +157,7 @@ class LobbyServer:
         self._status = "Waiting"
         self.relay_addr = relay_addr
         self.using_relay = False
+        self.relay_error: str = ""
         self._relay_sock: socket.socket | None = None
         self._relay_lock = threading.Lock()
         self._relay_peers: set[int] = set()
@@ -221,14 +224,17 @@ class LobbyServer:
     def start(self) -> None:
         self._running = True
         self._ensure_send_thread()
+        self.relay_error = ""
         if self.relay_addr is not None:
+            r_host, r_port = self.relay_addr
             try:
-                self._connect_relay(self.relay_addr[0], self.relay_addr[1])
+                self._connect_relay(r_host, r_port)
                 self.using_relay = True
-                mp_log("HOST", f"Registered room {self.room_code} on relay {self.relay_addr[0]}:{self.relay_addr[1]}")
+                mp_log("HOST", f"Registered room {self.room_code} on relay {r_host}:{r_port}")
                 return
             except Exception as exc:
-                mp_log("RELAY", f"Host relay failed ({exc}); falling back to LAN")
+                self.relay_error = f"{r_host}:{r_port} — {exc}"
+                mp_log("RELAY", f"Host relay failed ({self.relay_error}); falling back to LAN")
                 self.using_relay = False
                 self._relay_sock = None
 
@@ -243,8 +249,16 @@ class LobbyServer:
     def _connect_relay(self, relay_host: str, relay_port: int, timeout: float = 5.0) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.settimeout(timeout)
-        sock.connect((relay_host, relay_port))
-        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        try:
+            sock.connect((relay_host, relay_port))
+        except Exception:
+            sock.close()
+            raise
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        except OSError:
+            pass
         _send_json(sock, {
             "type": "relay_create",
             "room_name": self.room_name,
@@ -698,6 +712,7 @@ class LobbyClient:
         sock.connect((relay_host.strip(), relay_port))
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
         except OSError:
             pass
         clean = room_code.strip().upper()
@@ -823,6 +838,8 @@ class NetworkManager:
         self.mode: str = "singleplayer"
         self.local_slot: int = 1
         self.room_code: str = ""
+        self.using_relay: bool = False
+        self.relay_error: str = ""
         self._chat_inbox: list[dict[str, Any]] = []
         self.server: LobbyServer | None = None
         self.client: LobbyClient | None = None
@@ -850,8 +867,11 @@ class NetworkManager:
         self.server = LobbyServer(port=port, room_name=room_name, relay_addr=relay_cfg)
         self.server.start()
         self.room_code = self.server.room_code
-        mode_tag = "RELAY" if self.server.using_relay else "LAN"
-        mp_log("HOST", f"Started lobby ({mode_tag}) room_code={self.room_code} port={port}")
+        self.using_relay = self.server.using_relay
+        self.relay_error = self.server.relay_error
+        mode_tag = "RELAY" if self.using_relay else "LAN"
+        extra = f" relay_error={self.relay_error}" if self.relay_error else ""
+        mp_log("HOST", f"Started lobby ({mode_tag}) room_code={self.room_code} port={port}{extra}")
         self.slots = self.server.slots
         return self.room_code
 

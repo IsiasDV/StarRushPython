@@ -24,6 +24,22 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+_LOG_LOCK = threading.Lock()
+_LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "relay_server.log")
+
+
+def relay_log(msg: str) -> None:
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{ts}] [RELAY] {msg}"
+    print(line, flush=True)
+    try:
+        with _LOG_LOCK:
+            with open(_LOG_PATH, "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+    except Exception:
+        pass
+
+
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _AUTO_RELAY_TYPES = frozenset({
     "beh_attack", "beh_attack_fx", "beh_caught", "beh_input", "beh_phase", "beh_sfx",
@@ -96,7 +112,7 @@ class RelayServer:
         self._sock.listen(64)
         self._sock.settimeout(1.0)
         self._running = True
-        print(f"[RELAY] StarRushPython Relay listening on {self.host}:{self.port}", flush=True)
+        relay_log(f"StarRushPython Relay listening on {self.host}:{self.port} (log: {_LOG_PATH})")
         try:
             while self._running:
                 try:
@@ -142,7 +158,7 @@ class RelayServer:
             self._rooms.pop(room.code, None)
             peers = list(room.clients.values())
             room.clients.clear()
-        print(f"[RELAY] Closed room {room.code} ({room.name})", flush=True)
+        relay_log(f"Closed room {room.code} ({room.name})")
         for p in peers:
             _send_json(p.conn, {"type": "exit_lobby"}, p.send_lock)
             try:
@@ -156,7 +172,7 @@ class RelayServer:
                 return
             room.clients.pop(slot, None)
             host_peer = room.host_peer
-        print(f"[RELAY] Room {room.code}: P{slot} left", flush=True)
+        relay_log(f"Room {room.code}: P{slot} left")
         _send_json(host_peer.conn, {"type": "relay_peer_left", "slot": slot}, host_peer.send_lock)
 
     def _handle_conn(self, conn: socket.socket, addr: tuple[str, int]) -> None:
@@ -197,7 +213,7 @@ class RelayServer:
                                 room = RelayRoom(code=code, name=rname, host_peer=peer)
                                 self._rooms[code] = room
                             role = "host"
-                            print(f"[RELAY] Created room {code} ({rname}) from {addr[0]}", flush=True)
+                            relay_log(f"Created room {code} ({rname}) from {addr[0]} (active rooms: {len(self._rooms)})")
                             _send_json(conn, {"type": "relay_created", "code": code}, peer.send_lock)
                             continue
 
@@ -208,6 +224,8 @@ class RelayServer:
                                 if target_room is None:
                                     err = f"Room '{code}' wasn't found on the relay."
                                     free_slot = None
+                                    active = sorted(self._rooms.keys())
+                                    relay_log(f"JOIN MISS: '{code}' from {addr[0]} (active rooms: {active})")
                                 else:
                                     free_slot = next((s for s in (2, 3, 4) if s not in target_room.clients), None)
                                     err = "Lobby is full (4/4)" if free_slot is None else ""
@@ -219,7 +237,7 @@ class RelayServer:
                                 _send_json(conn, {"type": "error", "msg": err}, peer.send_lock)
                                 return
                             role = "client"
-                            print(f"[RELAY] Room {room.code}: P{free_slot} joined from {addr[0]}", flush=True)
+                            relay_log(f"Room {room.code}: P{free_slot} joined from {addr[0]}")
                             _send_json(conn, {"type": "assign_slot", "slot": free_slot, "room_code": room.code}, peer.send_lock)
                             _send_json(room.host_peer.conn, {"type": "relay_peer_joined", "slot": free_slot}, room.host_peer.send_lock)
                             continue

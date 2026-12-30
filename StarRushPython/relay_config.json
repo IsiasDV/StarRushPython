@@ -1,5 +1,5 @@
 {
-  "enabled": false,
-  "host": "",
+  "enabled": true,
+  "host": "mp.riseoflyric.com",
   "port": 50507
 }
