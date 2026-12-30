@@ -17,6 +17,8 @@ from data.assets import (
     MODEL_MEH_WIN,
     MODEL_NPC_REFEREE,
     SFX_GAME_END,
+    VO_AP_WINNER,
+    VO_AP_NAME_P,
     SFX_TOAD_LOSE_POOL,
     SFX_TOAD_WIN_POOL,
     TEX_EXIT_BUTTON,
@@ -94,6 +96,8 @@ class WinnerStarResultsScene(BaseScene):
         self._elim_wait_t: float = 0.0
         self._winner_entry: ContestantEntry | None = None
         self._winner_shown_t: float = 0.0
+        self._vo_name_timer: float = 0.0
+        self._vo_name_slot: int = 0
 
         self._textbox_bg: Entity | None = None
         self._textbox_txt: Text | None = None
@@ -355,6 +359,12 @@ class WinnerStarResultsScene(BaseScene):
         if self.manager.current is not self:
             return
 
+        if self._vo_name_timer > 0.0:
+            self._vo_name_timer -= dt
+            if self._vo_name_timer <= 0.0 and self._vo_name_slot in VO_AP_NAME_P:
+                self._play_sfx([VO_AP_NAME_P[self._vo_name_slot]], 1.0)
+                self._vo_name_slot = 0
+
         # Keep animations running cleanly
         for ce in self.entries:
             if ce.model is not None:
@@ -479,6 +489,9 @@ class WinnerStarResultsScene(BaseScene):
                     w = self._winner_entry
                     self._swap_to_winner_model(w)
                     self._play_sfx([SFX_GAME_END], 0.85)
+                    self._play_sfx([VO_AP_WINNER], 1.0)
+                    self._vo_name_slot = max(1, min(4, int(w.slot)))
+                    self._vo_name_timer = 1.52
                     self._play_sfx(get_char_sfx_pool(w.char_key, "win", SFX_TOAD_WIN_POOL), 0.95)
                     cname = CHAR_DISPLAY_NAMES.get(w.char_key, w.char_key)
                     self._winner_txt = self.track(Text(

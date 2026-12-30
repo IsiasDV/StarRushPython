@@ -18,6 +18,7 @@ from data.assets import (
     MODEL_MEH_LOSE,
     MODEL_MEH_WIN,
     SFX_GAME_END,
+    VO_AP_FINISH,
     SFX_TOAD_LOSE_POOL,
     SFX_TOAD_WIN_POOL,
     get_char_sfx_pool,
@@ -146,6 +147,10 @@ class ResultsScreenPreset:
         for e in self.entities:
             self._safe_destroy(e)
         self.entities.clear()
+        try:
+            Audio(VO_AP_FINISH, autoplay=True, loop=False, volume=min(1.0, float(getattr(settings, "sfx_volume", 0.9)) * 1.05))
+        except Exception:
+            pass
         if self.finish_graphic is not None:
             self._safe_destroy(self.finish_graphic)
             self.finish_graphic = None

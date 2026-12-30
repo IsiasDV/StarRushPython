@@ -8,7 +8,7 @@ from ursina import Entity, Text, camera, color, destroy
 from ursina.shaders import unlit_shader
 
 from coords import color_rgb
-from data.assets import FONT_PARTY_CONFETTI, TEX_START_TEXT
+from data.assets import FONT_PARTY_CONFETTI, TEX_START_TEXT, VO_AP_START
 from tweens import TweenManager
 
 START_TEX_ASPECT = 428.0 / 128.0
@@ -107,6 +107,12 @@ class StartSequencePreset:
             shader=unlit_shader,
         )
         self.start_graphic = ent
+        try:
+            from ursina import Audio as _Audio
+            from settings import settings as _settings
+            _Audio(VO_AP_START, autoplay=True, loop=False, volume=min(1.0, float(getattr(_settings, "sfx_volume", 0.9)) * 1.05))
+        except Exception:
+            pass
         self._start_active = True
 
         self.tweens.add(

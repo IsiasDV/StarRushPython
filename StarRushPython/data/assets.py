@@ -258,3 +258,13 @@ MUSIC_MENU_LOBBY = "Audio/Music/SubaquaticAredome.wav"
 MUSIC_HCS_HIDE = "Audio/Music/HitChaseRiff.wav"
 MUSIC_HCS_SEEK = "Audio/Music/CabinCountryTune.wav"
 
+# Announcer Party Voice Lines (44.1 kHz, 16-bit stereo PCM WAV)
+VO_AP_START = "Audio/Voice/AnnounceParty-Start.wav"
+VO_AP_FINISH = "Audio/Voice/AnnounceParty-Finish.wav"
+VO_AP_WINNER = "Audio/Voice/AnnounceParty-Winner.wav"
+VO_AP_NAME_P: dict[int, str] = {
+    1: "Audio/Voice/AnnounceParty-NameP1.wav",
+    2: "Audio/Voice/AnnounceParty-NameP2.wav",
+    3: "Audio/Voice/AnnounceParty-NameP3.wav",
+    4: "Audio/Voice/AnnounceParty-NameP4.wav",
+}
