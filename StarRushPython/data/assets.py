@@ -268,3 +268,9 @@ VO_AP_NAME_P: dict[int, str] = {
     3: "Audio/Voice/AnnounceParty-NameP3.wav",
     4: "Audio/Voice/AnnounceParty-NameP4.wav",
 }
+
+# Pre-Minigame Rules & Controls Menu graphics
+TEX_PREMG_BG = "Texture/UI/PreMinigameMenu_Background.png"
+TEX_PREMG_CONTROLS = "Texture/UI/PreMinigameMenu_Controls.png"
+TEX_PREMG_RULES = "Texture/UI/PreMinigameMenu_Rules.png"
+TEX_PREMG_START_BTN = "Texture/UI/PreMinigameMenu_StartBtn.png"

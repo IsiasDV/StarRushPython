@@ -35,10 +35,10 @@ _AUTO_RELAY_TYPES = frozenset({
     "lobby_state", "lobby_sync", "mp_boss_count", "mp_cpu_count", "mp_cursor", "mp_launch",
     "mp_mg_submenu", "mp_mg_teams", "mp_phase", "mp_pick", "mp_replay", "mp_sfx",
     "mp_sfx_req", "mp_slots", "phase", "placeholder_mg_phase", "player_elim", "player_state",
-    "punch_fx", "punch_hit", "race_action", "sa_finish", "sa_finish_banner", "sa_init",
-    "sa_input", "sa_jump", "sa_next", "sa_ready", "sa_state", "scramble_game_over",
-    "scramble_move", "scramble_phase", "scramble_pick_item", "scramble_roll", "scramble_state", "scramble_switch_dice",
-    "winner_results_step", "world_state",
+    "pre_mg_go", "pre_mg_ready", "punch_fx", "punch_hit", "race_action", "sa_finish",
+    "sa_finish_banner", "sa_init", "sa_input", "sa_jump", "sa_next", "sa_ready",
+    "sa_state", "scramble_game_over", "scramble_move", "scramble_phase", "scramble_pick_item", "scramble_roll",
+    "scramble_state", "scramble_switch_dice", "winner_results_step", "world_state",
 })
 
 

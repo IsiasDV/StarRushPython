@@ -229,6 +229,8 @@ class MenuSelect2DScene(BaseScene):
         self._boss_lbl_txt: Text | None = None
         self._team_setter_ents: list[Any] = []
         self._team_pills: list[dict[str, Any]] = []
+        self._team_focus: bool = False
+        self._team_cursor: int = 0
         self._team_swap_pick: int | None = None
         self._team_setter_style: str = ""
         self.map_cursor_idx: int = 0
@@ -290,6 +292,8 @@ class MenuSelect2DScene(BaseScene):
                 pass
         self._team_setter_ents.clear()
         self._team_pills.clear()
+        self._team_focus = False
+        self._team_cursor = 0
         self._team_swap_pick = None
         self._team_setter_style = ""
 
@@ -376,6 +380,7 @@ class MenuSelect2DScene(BaseScene):
                 "slot": slot,
                 "hl": hl,
                 "bg": bg,
+                "base_scale": (float(bg.scale_x), float(bg.scale_y)),
                 "name_txt": name_txt,
                 "role_txt": role_txt,
             })
@@ -2073,11 +2078,47 @@ class MenuSelect2DScene(BaseScene):
                 next_hov = bool(self.mg_next_btn and self.mg_next_btn["bg"].hovered)
                 self._set_btn_focus(self.mg_prev_btn, prev_hov)
                 self._set_btn_focus(self.mg_next_btn, next_hov)
-                if self._team_pills and just_clicked and not (self._mp_active and net_manager.mode == "client"):
-                    for pill in self._team_pills:
-                        if pill["bg"] is not None and pill["bg"].hovered:
-                            self._on_team_pill_clicked(int(pill["slot"]))
+                can_edit_teams = bool(self._team_pills) and not (self._mp_active and net_manager.mode == "client")
+                if can_edit_teams:
+                    n_pills = len(self._team_pills)
+                    self._team_cursor = max(0, min(n_pills - 1, self._team_cursor))
+                    # Visual focus highlight on the active team pill when controller focus is down on the team bar
+                    for pi, pill in enumerate(self._team_pills):
+                        pbg = pill.get("bg")
+                        if pbg is None:
+                            continue
+                        foc = self._team_focus and (pi == self._team_cursor)
+                        bs = pill.get("base_scale")
+                        if bs is not None:
+                            mul = 1.12 if foc else 1.0
+                            pbg.scale_x = bs[0] * mul
+                            pbg.scale_y = bs[1] * mul
+                        else:
+                            pbg.scale_z = 1.0
+                    if just_clicked:
+                        for pi, pill in enumerate(self._team_pills):
+                            if pill["bg"] is not None and pill["bg"].hovered:
+                                self._team_cursor = pi
+                                self._on_team_pill_clicked(int(pill["slot"]))
+                                return
+                    if self._team_focus:
+                        if inp.axis_pushed_once(1, "Left"):
+                            self._team_cursor = (self._team_cursor - 1) % n_pills
                             return
+                        if inp.axis_pushed_once(1, "Right"):
+                            self._team_cursor = (self._team_cursor + 1) % n_pills
+                            return
+                        if inp.axis_pushed_once(1, "Up") or inp.button_just_released(1, "B"):
+                            self._team_focus = False
+                            return
+                        if inp.button_just_released(1, "A"):
+                            self._on_team_pill_clicked(int(self._team_pills[self._team_cursor]["slot"]))
+                            return
+                        return
+                    elif inp.axis_pushed_once(1, "Down"):
+                        self._team_focus = True
+                        self._team_cursor = max(0, min(n_pills - 1, self._team_cursor))
+                        return
                 if prev_hov and just_clicked:
                     self._switch_mg_submenu(-1)
                     return
