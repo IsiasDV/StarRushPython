@@ -268,7 +268,6 @@ class HideChocoSeekScene(BaseScene):
                 vertices=[(-0.58, 0.72, 0.0), (0.58, 0.72, 0.0), (0.0, 0.0, 0.0)],
                 triangles=[(0, 1, 2), (0, 2, 1)],
             )
-            arrow_mesh.generate_normals()
             cursor = self.track(Entity(
                 model=arrow_mesh,
                 parent=scene,
