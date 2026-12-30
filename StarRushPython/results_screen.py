@@ -147,10 +147,6 @@ class ResultsScreenPreset:
         for e in self.entities:
             self._safe_destroy(e)
         self.entities.clear()
-        try:
-            Audio(VO_AP_FINISH, autoplay=True, loop=False, volume=min(1.0, float(getattr(settings, "sfx_volume", 0.9)) * 1.05))
-        except Exception:
-            pass
         if self.finish_graphic is not None:
             self._safe_destroy(self.finish_graphic)
             self.finish_graphic = None
@@ -173,6 +169,10 @@ class ResultsScreenPreset:
                 on_stop_music()
             except Exception:
                 pass
+        try:
+            Audio(VO_AP_FINISH, autoplay=True, loop=False, volume=min(1.0, float(getattr(settings, "sfx_volume", 0.9)) * 1.05))
+        except Exception:
+            pass
         if finish_sfx is not None:
             try:
                 finish_sfx.volume = settings.sfx_volume

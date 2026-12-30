@@ -488,7 +488,6 @@ class WinnerStarResultsScene(BaseScene):
                 if self._winner_entry is not None:
                     w = self._winner_entry
                     self._swap_to_winner_model(w)
-                    self._play_sfx([SFX_GAME_END], 0.85)
                     self._play_sfx([VO_AP_WINNER], 1.0)
                     self._vo_name_slot = max(1, min(4, int(w.slot)))
                     self._vo_name_timer = 1.52
