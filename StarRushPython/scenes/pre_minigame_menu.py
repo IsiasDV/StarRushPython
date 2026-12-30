@@ -18,7 +18,7 @@ from data.assets import (
 )
 from network import net_manager
 from scenes.base import BaseScene
-import state
+from state import state
 
 # Aspect ratios verified from attached PNGs
 _BG_ASPECT = 1000.0 / 750.0      # 1.333

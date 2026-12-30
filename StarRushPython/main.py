@@ -17,7 +17,7 @@ from ursina import Ursina, window, time, held_keys
 
 from data.assets import WINDOW_WIDTH, WINDOW_HEIGHT
 from settings import settings, apply_audio_device_prc
-import state
+from state import state
 from input_handler import InputHandler
 from pause_menu import PauseMenuPreset
 from quick_chat import QuickChatPreset
