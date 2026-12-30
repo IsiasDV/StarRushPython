@@ -105,6 +105,10 @@ git diff --cached --quiet
 if not errorlevel 1 (
     echo.
     echo [OK] No new changes detected. Repo is already up to date!
+    if exist "%ZIP_PATH%" (
+        del /f /q "%ZIP_PATH%"
+        echo [OK] Deleted "%ZIP_PATH%".
+    )
     pause
     exit /b 0
 )
@@ -135,6 +139,11 @@ echo.
 echo ========================================================================
 echo   SUCCESS! StarRushPython has been extracted and pushed to GitHub.
 echo ========================================================================
+echo.
+if exist "%ZIP_PATH%" (
+    del /f /q "%ZIP_PATH%"
+    echo [OK] Deleted "%ZIP_PATH%".
+)
 echo.
 pause
 endlocal
