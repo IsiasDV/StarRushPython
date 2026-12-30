@@ -39,6 +39,7 @@ from data.assets import (
 )
 from lighting import clear_scene_lighting
 from model_utils import (
+    separate_circle_actors,
     LeaderCrownTracker,
     AnimatedToad,
     TOAD_FACE_YAW_OFFSET,
@@ -1160,6 +1161,15 @@ class SilenceBehStreetScene(BaseScene):
                 net_manager.reset()
                 self.manager.change_scene("TitletoGame")
 
+        if len(self.players) >= 2 and self.phase in ("PLAY", "FINISHER", "FINISH"):
+            separate_circle_actors(
+                self.players,
+                min_dist=0.88,
+                clamp_fn=lambda ax, az: (
+                    max(self.hall_min_x, min(self.hall_max_x, ax)),
+                    max(self.spawn_z - 0.5, min(self.reach_z, az)),
+                ),
+            )
         for p in self.players:
             p.y = self._floor_y_at(p.x, p.z, p.y)
             p.toad.x = p.x

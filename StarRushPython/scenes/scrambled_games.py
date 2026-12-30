@@ -1315,11 +1315,11 @@ class ScrambledGamesScene(BaseScene):
         idx = occupants.index(slot)
         n = len(occupants)
         if n == 2:
-            return (-0.34, 0.0) if idx == 0 else (0.34, 0.0)
+            return (-0.48, 0.0) if idx == 0 else (0.48, 0.0)
         if n == 3:
-            pts = [(-0.34, -0.22), (0.34, -0.22), (0.0, 0.30)]
+            pts = [(-0.46, -0.28), (0.46, -0.28), (0.0, 0.38)]
             return pts[idx % 3]
-        pts = [(-0.32, 0.26), (0.32, 0.26), (-0.32, -0.26), (0.32, -0.26)]
+        pts = [(-0.44, 0.34), (0.44, 0.34), (-0.44, -0.34), (0.44, -0.34)]
         return pts[idx % 4]
 
     def _apply_node_spread(self) -> None:
