@@ -18,6 +18,7 @@ from typing import Any
 
 DEFAULT_PORT = 50505
 DISCOVERY_PORT = 50506
+DEFAULT_RELAY_HOST = "mp.riseoflyric.com"
 DEFAULT_RELAY_PORT = 50507
 _DISCOVERY_APP = "StarRushParty"
 
@@ -55,9 +56,36 @@ def mp_log(tag: str, msg: str) -> None:
         pass
 
 
+def _sanitize_relay_host(raw_host: str) -> str:
+    """Strip accidental URL schemes, paths, or :port suffixes from a relay hostname."""
+    host = raw_host.strip()
+    for prefix in ("https://", "http://", "tcp://"):
+        if host.lower().startswith(prefix):
+            host = host[len(prefix):]
+    host = host.split("/", 1)[0].strip()
+    if ":" in host and host.count(":") == 1:
+        host = host.rsplit(":", 1)[0].strip()
+    return host
+
+
+def _write_default_relay_config() -> None:
+    """Auto-create relay_config.json with the default online relay server."""
+    payload = {
+        "enabled": True,
+        "host": DEFAULT_RELAY_HOST,
+        "port": DEFAULT_RELAY_PORT,
+    }
+    try:
+        with open(_RELAY_CONFIG_PATH, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2)
+            fh.write("\n")
+    except Exception as exc:
+        mp_log("RELAY", f"Failed to write default relay_config.json: {exc}")
+
+
 def load_relay_config() -> tuple[str, int] | None:
-    """Return (host, port) for the internet relay server if configured, else None."""
-    env_host = _os.environ.get("STARRUSH_RELAY_HOST", "").strip()
+    """Return (host, port) for the internet relay server, auto-filling defaults when needed."""
+    env_host = _sanitize_relay_host(_os.environ.get("STARRUSH_RELAY_HOST", ""))
     if env_host:
         try:
             env_port = int(_os.environ.get("STARRUSH_RELAY_PORT", str(DEFAULT_RELAY_PORT)))
@@ -65,18 +93,23 @@ def load_relay_config() -> tuple[str, int] | None:
             env_port = DEFAULT_RELAY_PORT
         return env_host, env_port
 
-    if _os.path.isfile(_RELAY_CONFIG_PATH):
-        try:
-            with open(_RELAY_CONFIG_PATH, "r", encoding="utf-8") as fh:
-                cfg = json.load(fh)
-            if bool(cfg.get("enabled", False)):
-                host = str(cfg.get("host", "")).strip()
-                port = int(cfg.get("port", DEFAULT_RELAY_PORT))
-                if host:
-                    return host, port
-        except Exception as exc:
-            mp_log("RELAY", f"Failed to read relay_config.json: {exc}")
-    return None
+    if not _os.path.isfile(_RELAY_CONFIG_PATH):
+        _write_default_relay_config()
+        return DEFAULT_RELAY_HOST, DEFAULT_RELAY_PORT
+
+    try:
+        with open(_RELAY_CONFIG_PATH, "r", encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        if not bool(cfg.get("enabled", True)):
+            return None
+        host = _sanitize_relay_host(str(cfg.get("host", "")))
+        port = int(cfg.get("port", DEFAULT_RELAY_PORT))
+        if not host:
+            host = DEFAULT_RELAY_HOST
+        return host, port
+    except Exception as exc:
+        mp_log("RELAY", f"Failed to read relay_config.json: {exc} — falling back to default relay.")
+        return DEFAULT_RELAY_HOST, DEFAULT_RELAY_PORT
 
 
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
