@@ -1360,10 +1360,19 @@ class ScrambledGamesScene(BaseScene):
                         d = math.sqrt(d2)
                         nx, nz = dx / d, dz / d
                         push = (min_dist - d) * 0.5
+                    # Never shove a standing player out of the way when another player is jumping over them
                     if a.hop_active and not b.hop_active:
-                        wa, wb = 0.85, 0.15
+                        if a.toad.y > b.toad.y + 0.55:
+                            continue
+                        wa, wb = 1.0, 0.0
                     elif b.hop_active and not a.hop_active:
-                        wa, wb = 0.15, 0.85
+                        if b.toad.y > a.toad.y + 0.55:
+                            continue
+                        wa, wb = 0.0, 1.0
+                    elif a.hop_active and b.hop_active:
+                        if abs(a.toad.y - b.toad.y) > 0.45:
+                            continue
+                        wa, wb = 0.5, 0.5
                     else:
                         wa, wb = 0.5, 0.5
                     a.toad.x -= nx * push * 2.0 * wa
@@ -3428,23 +3437,34 @@ class ScrambledGamesScene(BaseScene):
             if p.hop_active:
                 p.hop_t = min(1.0, p.hop_t + dt / HOP_DURATION)
                 t = p.hop_t
-                arc = math.sin(t * math.pi) * 0.85
                 hx = lerp(p.hop_start.x, p.hop_end.x, t)
                 hz = lerp(p.hop_start.z, p.hop_end.z, t)
+                # Automatically vault high over any player in the path or on the destination tile
+                arc_h = 0.85
                 sx_dir = p.hop_end.x - p.hop_start.x
                 sz_dir = p.hop_end.z - p.hop_start.z
-                slen = math.hypot(sx_dir, sz_dir)
-                if slen > 0.05:
-                    px_n, pz_n = -sz_dir / slen, sx_dir / slen
-                    side_sign = 1.0 if (p.slot % 2 == 0) else -1.0
-                    for other in self.players:
-                        if other.slot == p.slot or other.spawn_jump_active:
-                            continue
-                        if math.hypot(hx - other.toad.x, hz - other.toad.z) < 0.95:
-                            dodge = math.sin(t * math.pi) * 0.48 * side_sign
-                            hx += px_n * dodge
-                            hz += pz_n * dodge
-                            break
+                seg_len2 = sx_dir * sx_dir + sz_dir * sz_dir
+                for other in self.players:
+                    if other.slot == p.slot or other.spawn_jump_active:
+                        continue
+                    if not getattr(other.toad.root, "visible", True):
+                        continue
+                    if seg_len2 > 1e-4:
+                        u = max(0.0, min(1.0, ((other.toad.x - p.hop_start.x) * sx_dir + (other.toad.z - p.hop_start.z) * sz_dir) / seg_len2))
+                        cx_p = p.hop_start.x + sx_dir * u
+                        cz_p = p.hop_start.z + sz_dir * u
+                        close_path = math.hypot(other.toad.x - cx_p, other.toad.z - cz_p) < 1.05
+                    else:
+                        close_path = False
+                    same_dest = (other.node_idx == p.node_idx) or (math.hypot(other.toad.x - p.hop_end.x, other.toad.z - p.hop_end.z) < 0.95)
+                    if close_path or same_dest:
+                        # Deterministic height when two movers cross simultaneously
+                        if other.hop_active and p.slot < other.slot:
+                            arc_h = max(arc_h, 1.45)
+                        else:
+                            arc_h = max(arc_h, 2.30)
+                        break
+                arc = math.sin(t * math.pi) * arc_h
                 p.toad.x = hx
                 p.toad.y = lerp(p.hop_start.y, p.hop_end.y, t) + arc
                 p.toad.z = hz
