@@ -17,34 +17,35 @@ MUSIC_BOSS_STOMP = "Audio/Music/AnotherBattleWithMeAlternate.wav"
 MUSIC_DESERT_DASH = "Audio/Music/GreedyEars.wav"
 MUSIC_SCRAMBLE_ISLAND = "Audio/Music/World7Loop.wav"
 MINIGAME_MUSIC_TRACKS = [MUSIC_GAME_START, MUSIC_BOSS_BANJO, MUSIC_EGG_JOKER]
-SFX_TOAD_JUMP_1 = "Audio/SoundEffex/Toad/Jump.wav"
-SFX_TOAD_JUMP_2 = "Audio/SoundEffex/Toad/Jump2.wav"
-SFX_TOAD_JUMP_3 = "Audio/SoundEffex/Toad/Jump3.wav"
-SFX_TOAD_JUMP_4 = "Audio/SoundEffex/Toad/Jump4.wav"
-SFX_TOAD_FALL = "Audio/SoundEffex/Toad/Fall.wav"
-SFX_TOAD_FALL_2 = "Audio/SoundEffex/Toad/Fall2.wav"
-SFX_TOAD_NOOO = "Audio/SoundEffex/Toad/Nooo-Baaa.wav"
-SFX_TOAD_LOSE_1 = "Audio/SoundEffex/Toad/Lose1.wav"
-SFX_TOAD_LOSE_2 = "Audio/SoundEffex/Toad/Lose2.wav"
-SFX_TOAD_LOSE_3 = "Audio/SoundEffex/Toad/Lose3.wav"
-SFX_TOAD_LOSE_4 = "Audio/SoundEffex/Toad/Lose4.wav"
-SFX_TOAD_HIT_1 = "Audio/SoundEffex/Toad/getHit1.wav"
-SFX_TOAD_HIT_2 = "Audio/SoundEffex/Toad/getHit2.wav"
-SFX_TOAD_SELECTED_1 = "Audio/SoundEffex/Toad/CharacterSelected1.wav"
-SFX_TOAD_SELECTED_2 = "Audio/SoundEffex/Toad/CharacterSelected2.wav"
-SFX_TOAD_SELECTED_3 = "Audio/SoundEffex/Toad/CharacterSelected3.wav"
-SFX_TOAD_SELECTED_4 = "Audio/SoundEffex/Toad/CharacterSelected4.wav"
-SFX_TOAD_WIN_1 = "Audio/SoundEffex/Toad/Win1.wav"
-SFX_TOAD_WIN_2 = "Audio/SoundEffex/Toad/Win2.wav"
-SFX_TOAD_WIN_3 = "Audio/SoundEffex/Toad/Win3.wav"
+# Toad SFX replaced with Beh SFX across all characters/fallbacks
+SFX_TOAD_JUMP_1 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
+SFX_TOAD_JUMP_2 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
+SFX_TOAD_JUMP_3 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
+SFX_TOAD_JUMP_4 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
+SFX_TOAD_FALL = "Audio/SoundEffex/Beh/BehDehd.wav"
+SFX_TOAD_FALL_2 = "Audio/SoundEffex/Beh/BehKilled.wav"
+SFX_TOAD_NOOO = "Audio/SoundEffex/Beh/BehDehd.wav"
+SFX_TOAD_LOSE_1 = "Audio/SoundEffex/Beh/BehDehd.wav"
+SFX_TOAD_LOSE_2 = "Audio/SoundEffex/Beh/BehKilled.wav"
+SFX_TOAD_LOSE_3 = "Audio/SoundEffex/Beh/BehDehd.wav"
+SFX_TOAD_LOSE_4 = "Audio/SoundEffex/Beh/BehKilled.wav"
+SFX_TOAD_HIT_1 = "Audio/SoundEffex/Beh/BehKilled.wav"
+SFX_TOAD_HIT_2 = "Audio/SoundEffex/Beh/BehDehd.wav"
+SFX_TOAD_SELECTED_1 = "Audio/SoundEffex/Beh/BehIntro.wav"
+SFX_TOAD_SELECTED_2 = "Audio/SoundEffex/Beh/BehIntro.wav"
+SFX_TOAD_SELECTED_3 = "Audio/SoundEffex/Beh/BehIntro.wav"
+SFX_TOAD_SELECTED_4 = "Audio/SoundEffex/Beh/BehIntro.wav"
+SFX_TOAD_WIN_1 = "Audio/SoundEffex/Beh/BehLaugh.wav"
+SFX_TOAD_WIN_2 = "Audio/SoundEffex/Beh/BehLaugh.wav"
+SFX_TOAD_WIN_3 = "Audio/SoundEffex/Beh/BehLaugh.wav"
 SFX_GAME_END = "Audio/SoundEffex/gameEnd.ogg"
 
-SFX_TOAD_JUMP_POOL = [SFX_TOAD_JUMP_1, SFX_TOAD_JUMP_2, SFX_TOAD_JUMP_3, SFX_TOAD_JUMP_4]
+SFX_TOAD_JUMP_POOL = [SFX_TOAD_JUMP_1]
 SFX_TOAD_FALL_POOL = [SFX_TOAD_FALL, SFX_TOAD_FALL_2]
-SFX_TOAD_LOSE_POOL = [SFX_TOAD_NOOO, SFX_TOAD_LOSE_1, SFX_TOAD_LOSE_2, SFX_TOAD_LOSE_3, SFX_TOAD_LOSE_4]
+SFX_TOAD_LOSE_POOL = [SFX_TOAD_LOSE_1, SFX_TOAD_LOSE_2]
 SFX_TOAD_HIT_POOL = [SFX_TOAD_HIT_1, SFX_TOAD_HIT_2]
-SFX_TOAD_SELECTED_POOL = [SFX_TOAD_SELECTED_1, SFX_TOAD_SELECTED_2, SFX_TOAD_SELECTED_3, SFX_TOAD_SELECTED_4]
-SFX_TOAD_WIN_POOL = [SFX_TOAD_WIN_1, SFX_TOAD_WIN_2, SFX_TOAD_WIN_3]
+SFX_TOAD_SELECTED_POOL = [SFX_TOAD_SELECTED_1]
+SFX_TOAD_WIN_POOL = [SFX_TOAD_WIN_1]
 
 SFX_MEH_ATTACK = "Audio/SoundEffex/Meh/AggressionBehAttack.wav"
 SFX_MEH_DIE = "Audio/SoundEffex/Meh/AggressionBehDie.wav"
@@ -208,10 +209,10 @@ MODEL_DICE = "Models/DiceBlock/KinopioDice.glb"
 
 MODEL_CHARACTERS = {
     "BaseToad": "Models/Characters/Toad/ToadBase.glb",
-    "RedToad": "Models/Characters/RD_Toad/ToadRed.glb",
-    "BlueToad": "Models/Characters/BL_Toad/ToadBlue.glb",
-    "GreenToad": "Models/Characters/GN_Toad/ToadGreen.glb",
-    "YellowToad": "Models/Characters/YL_Toad/ToadYellow.glb",
+    "RedToad": "Models/Characters/BEH/BehP1.glb",
+    "BlueToad": "Models/Characters/BEH/BehP2.glb",
+    "GreenToad": "Models/Characters/BEH/BehP3.glb",
+    "YellowToad": "Models/Characters/BEH/BehP4.glb",
     "VoidClassic": "Models/Characters/VoidClassic/VoidClassic.glb",
     "Meh": "Models/Characters/Meh/Meh.glb",
 }

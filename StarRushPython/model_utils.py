@@ -275,16 +275,20 @@ def _bind_material_color_textures(actor: Any) -> int:
 
 
 _ANIM_FALLBACK_ALIASES: dict[str, tuple[str, ...]] = {
-    "idlerest": ("Idle", "Idle_Armature"),
-    "idle": ("IdleRest", "Idle_Armature"),
-    "walking": ("Moving", "Idle", "Idle_Armature"),
-    "moving": ("Walking", "Idle", "Idle_Armature"),
-    "jump": ("ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature"),
-    "punch": ("ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature"),
-    "airkick": ("ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature"),
-    "getsattacked": ("ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature"),
-    "winminigame": ("ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature"),
-    "signhold": ("Idle", "Idle_Armature"),
+    "idlerest": ("Idle", "Idle_Armature", "Beh"),
+    "idle": ("IdleRest", "Idle_Armature", "Beh"),
+    "beh": ("IdleRest", "Idle", "Idle_Armature"),
+    "walking": ("Moving", "Moving_Armature", "Idle", "Idle_Armature", "Beh"),
+    "moving": ("Walking", "Moving_Armature", "Idle", "Idle_Armature", "Beh"),
+    "moving_armature": ("Moving", "Walking", "Beh"),
+    "jump": ("ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature", "Beh"),
+    "punch": ("ActionTeleport", "MilkSenseBody", "Jump", "Idle", "Idle_Armature", "Beh"),
+    "airkick": ("ActionTeleport", "MilkSenseBody", "Jump", "Idle", "Idle_Armature", "Beh"),
+    "getsattacked": ("Lose", "ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature", "Beh"),
+    "lose": ("GetsAttacked", "IdleRest", "Idle", "Beh"),
+    "winminigame": ("Win", "ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature", "Beh"),
+    "win": ("WinMiniGame", "IdleRest", "Idle", "Beh"),
+    "signhold": ("Idle", "Idle_Armature", "Beh"),
 }
 _MEH_BLOCKED_ANIMS = {"idleface", "milksense"}
 _MEH_BLOCKED_MORPHS = ("EyesClosed", "NoseExposed", "AssRaise")
@@ -317,7 +321,8 @@ class AnimatedToad:
         self._model_path: str = str(model_path or '')
         self._is_meh: bool = "meh" in model_lower
         self._is_void: bool = "voidclassic" in model_lower or ("/void/" in model_lower)
-        self._is_custom_char: bool = self._is_meh or self._is_void
+        self._is_beh: bool = ("behp1.glb" in model_lower or "behp2.glb" in model_lower or "behp3.glb" in model_lower or "behp4.glb" in model_lower or "/characters/beh/" in model_lower)
+        self._is_custom_char: bool = self._is_meh or self._is_void or self._is_beh
         self._meh_mouth_node: Any = None
         self._meh_eyes_node: Any = None
         self._meh_blocked_nodes: list[Any] = []
