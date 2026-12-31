@@ -1332,6 +1332,48 @@ class ScrambledGamesScene(BaseScene):
             p.toad.y = nd.y + 0.26
             p.toad.z = nd.z + oz
 
+    def _separate_board_players(self, min_dist: float = 0.92) -> None:
+        """Keep board players strictly separated on X-Z even while hopping or crossing paths."""
+        active = [p for p in self.players if not p.spawn_jump_active and getattr(p.toad.root, "visible", True)]
+        n = len(active)
+        if n < 2:
+            return
+        min_d2 = min_dist * min_dist
+        for _ in range(3):
+            moved = False
+            for i in range(n):
+                a = active[i]
+                for j in range(i + 1, n):
+                    b = active[j]
+                    if abs(a.toad.y - b.toad.y) > 1.25:
+                        continue
+                    dx = b.toad.x - a.toad.x
+                    dz = b.toad.z - a.toad.z
+                    d2 = dx * dx + dz * dz
+                    if d2 >= min_d2:
+                        continue
+                    if d2 < 1e-6:
+                        ang = (a.slot * 1.5707963) + (b.slot * 0.7853981)
+                        nx, nz = math.cos(ang), math.sin(ang)
+                        push = min_dist * 0.5
+                    else:
+                        d = math.sqrt(d2)
+                        nx, nz = dx / d, dz / d
+                        push = (min_dist - d) * 0.5
+                    if a.hop_active and not b.hop_active:
+                        wa, wb = 0.85, 0.15
+                    elif b.hop_active and not a.hop_active:
+                        wa, wb = 0.15, 0.85
+                    else:
+                        wa, wb = 0.5, 0.5
+                    a.toad.x -= nx * push * 2.0 * wa
+                    a.toad.z -= nz * push * 2.0 * wa
+                    b.toad.x += nx * push * 2.0 * wb
+                    b.toad.z += nz * push * 2.0 * wb
+                    moved = True
+            if not moved:
+                break
+
     def _dice_top_face_value(self, dice_ent: Entity) -> int:
         # Directly compare real world Y height of every sliced face quad on the cube!
         face_ents = getattr(dice_ent, "_face_ents", [])
@@ -2605,11 +2647,12 @@ class ScrambledGamesScene(BaseScene):
         nxt = self.nodes[target_idx]
         if nxt.blocked:
             return
+        p.node_idx = target_idx
+        ox, oz = self._node_spread_offset(p.slot, target_idx)
         p.hop_active = True
         p.hop_t = 0.0
-        p.hop_start = Vec3(cur.x, cur.y + 0.04, cur.z)
-        p.hop_end = Vec3(nxt.x, nxt.y + 0.04, nxt.z)
-        p.node_idx = target_idx
+        p.hop_start = Vec3(p.toad.x, cur.y + 0.26, p.toad.z)
+        p.hop_end = Vec3(nxt.x + ox, nxt.y + 0.26, nxt.z + oz)
         p.moves_left = max(0, p.moves_left - 1)
         dx = nxt.x - cur.x
         dz = nxt.z - cur.z
@@ -3386,15 +3429,32 @@ class ScrambledGamesScene(BaseScene):
                 p.hop_t = min(1.0, p.hop_t + dt / HOP_DURATION)
                 t = p.hop_t
                 arc = math.sin(t * math.pi) * 0.85
-                p.toad.x = lerp(p.hop_start.x, p.hop_end.x, t)
+                hx = lerp(p.hop_start.x, p.hop_end.x, t)
+                hz = lerp(p.hop_start.z, p.hop_end.z, t)
+                sx_dir = p.hop_end.x - p.hop_start.x
+                sz_dir = p.hop_end.z - p.hop_start.z
+                slen = math.hypot(sx_dir, sz_dir)
+                if slen > 0.05:
+                    px_n, pz_n = -sz_dir / slen, sx_dir / slen
+                    side_sign = 1.0 if (p.slot % 2 == 0) else -1.0
+                    for other in self.players:
+                        if other.slot == p.slot or other.spawn_jump_active:
+                            continue
+                        if math.hypot(hx - other.toad.x, hz - other.toad.z) < 0.95:
+                            dodge = math.sin(t * math.pi) * 0.48 * side_sign
+                            hx += px_n * dodge
+                            hz += pz_n * dodge
+                            break
+                p.toad.x = hx
                 p.toad.y = lerp(p.hop_start.y, p.hop_end.y, t) + arc
-                p.toad.z = lerp(p.hop_start.z, p.hop_end.z, t)
+                p.toad.z = hz
                 if p.hop_t >= 1.0:
                     p.hop_active = False
-                    p.toad.x, p.toad.y, p.toad.z = p.hop_end.x, p.hop_end.y, p.hop_end.z
                     self._on_player_landed(p)
+                    self._apply_node_spread()
                     if p.role == "Human" and p.moves_left > 0:
                         self._refresh_neighbor_highlights()
+        self._separate_board_players(0.92)
 
         # Exit Lobby button (multiplayer)
         if self.exit_lobby_btn is not None:

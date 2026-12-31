@@ -59,7 +59,7 @@ from state import state
 HALLWAY_SCALE = 0.043
 BEH_MAX_HP = 50
 BEH_TARGET_HEIGHT = 2.85
-BEH_FACE_YAW_OFFSET = TOAD_FACE_YAW_OFFSET + 90.0  # Flipped 180 deg so Beh faces away on GREEN and toward players on RED
+BEH_FACE_YAW_OFFSET = TOAD_FACE_YAW_OFFSET  # Rotated -90 deg to align Beh boss facing
 BEH_FACE_AWAY_RY = 0.0
 BEH_FACE_PLAYERS_RY = 180.0
 

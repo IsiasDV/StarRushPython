@@ -285,6 +285,7 @@ _ANIM_FALLBACK_ALIASES: dict[str, tuple[str, ...]] = {
     "punch": ("ActionTeleport", "MilkSenseBody", "Jump", "Idle", "Idle_Armature", "Beh"),
     "airkick": ("ActionTeleport", "MilkSenseBody", "Jump", "Idle", "Idle_Armature", "Beh"),
     "getsattacked": ("Lose", "ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature", "Beh"),
+    "hurt": ("Lose", "GetsAttacked", "IdleRest", "Idle", "Beh"),
     "lose": ("GetsAttacked", "IdleRest", "Idle", "Beh"),
     "winminigame": ("Win", "ActionTeleport", "MilkSenseBody", "Idle", "Idle_Armature", "Beh"),
     "win": ("WinMiniGame", "IdleRest", "Idle", "Beh"),
@@ -609,9 +610,7 @@ class AnimatedToad:
         return ""
 
     def has_anim(self, anim_name: str) -> bool:
-        if anim_name in self._anims:
-            return True
-        return anim_name.lower() in {a.lower() for a in self._anims}
+        return bool(self._resolve_anim_name(anim_name))
 
     def play_anim(self, anim_name: str, loop: bool = True, speed: float = 1.0, force_restart: bool = False) -> None:
         if self.actor is None or not hasattr(self.actor, "getAnimNames"):

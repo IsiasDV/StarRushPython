@@ -699,6 +699,17 @@ class HideChocoSeekScene(BaseScene):
                 elif _ph == "REPLAY":
                     self.manager.change_scene(self.name)
                     return
+                elif _ph == "NEXT":
+                    ws = [int(x) for x in (msg.get("winners") or self._winner_slots or [])]
+                    setattr(state, "scramble_last_winners", list(ws))
+                    setattr(state, "scramble_duel_winner_slot", int(ws[0]) if ws else 1)
+                    setattr(state, "scramble_return_mode", "party_mg")
+                    setattr(state, "scramble_return_from_duel", True)
+                    state.scramble_duel_active = False
+                    state.scramble_duel_participants = []
+                    setattr(state, "scramble_party_mg_active", False)
+                    self.manager.change_scene("ScrambledGames")
+                    return
                 elif _ph == "EXIT_LOBBY":
                     state.skip_title_to_lobby = False
                     net_manager.reset()
@@ -1052,9 +1063,16 @@ class HideChocoSeekScene(BaseScene):
             elif action == "RETURN_MG":
                 ResultsScreenPreset.exit_to_minigame_select(self.manager)
             elif action == "NEXT":
-                state.scramble_last_winners = list(self._winner_slots)
+                ws = [int(x) for x in (self._winner_slots or [])]
+                setattr(state, "scramble_last_winners", list(ws))
+                setattr(state, "scramble_duel_winner_slot", int(ws[0]) if ws else 1)
+                setattr(state, "scramble_return_mode", "party_mg")
+                setattr(state, "scramble_return_from_duel", True)
+                state.scramble_duel_active = False
+                state.scramble_duel_participants = []
+                setattr(state, "scramble_party_mg_active", False)
                 if net_manager.mode == "host":
-                    net_manager.broadcast_or_send({"type": "phase", "phase": "EXIT"})
+                    net_manager.broadcast_or_send({"type": "phase", "phase": "NEXT", "winners": list(ws)})
                 self.manager.change_scene("ScrambledGames")
             elif action == "EXIT":
                 ResultsScreenPreset.exit_to_mode_select(self.manager)
