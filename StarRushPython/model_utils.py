@@ -371,6 +371,8 @@ class AnimatedToad:
                     self.actor.setY(self.actor.getY() - bounds[0].y)
                 if self._is_meh:
                     self.actor.setY(self.actor.getY() - target_height * 0.24)
+                if self._is_beh:
+                    self.actor.setH(-90)
             loaded_with_actor = True
         except Exception as _exc:
             print(f"[AnimatedToad] Actor load failed for {model_path}: {type(_exc).__name__}: {_exc}")
@@ -401,6 +403,8 @@ class AnimatedToad:
                                 fallback.setY(fallback.getY() - bounds[0].y)
                             if self._is_meh:
                                 fallback.setY(fallback.getY() - target_height * 0.24)
+                            if self._is_beh:
+                                fallback.setH(-90)
             except Exception as _fb_exc:
                 print(f"[AnimatedToad] Panda3D fallback failed for {model_path}: {_fb_exc}")
             if fallback is None:

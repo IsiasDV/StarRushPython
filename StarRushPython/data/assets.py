@@ -18,10 +18,10 @@ MUSIC_DESERT_DASH = "Audio/Music/GreedyEars.wav"
 MUSIC_SCRAMBLE_ISLAND = "Audio/Music/World7Loop.wav"
 MINIGAME_MUSIC_TRACKS = [MUSIC_GAME_START, MUSIC_BOSS_BANJO, MUSIC_EGG_JOKER]
 # Toad SFX replaced with Beh SFX across all characters/fallbacks
-SFX_TOAD_JUMP_1 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
-SFX_TOAD_JUMP_2 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
-SFX_TOAD_JUMP_3 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
-SFX_TOAD_JUMP_4 = "Audio/SoundEffex/Meh/AggressionBehJump.wav"
+SFX_TOAD_JUMP_1 = "Audio/SoundEffex/Beh/BehJumpSnd.wav"
+SFX_TOAD_JUMP_2 = "Audio/SoundEffex/Beh/BehJumpSnd.wav"
+SFX_TOAD_JUMP_3 = "Audio/SoundEffex/Beh/BehJumpSnd.wav"
+SFX_TOAD_JUMP_4 = "Audio/SoundEffex/Beh/BehJumpSnd.wav"
 SFX_TOAD_FALL = "Audio/SoundEffex/Beh/BehDehd.wav"
 SFX_TOAD_FALL_2 = "Audio/SoundEffex/Beh/BehKilled.wav"
 SFX_TOAD_NOOO = "Audio/SoundEffex/Beh/BehDehd.wav"
@@ -208,7 +208,7 @@ TEX_ALLY_DIE_FACES = [f"Texture/Scramble/AllyDieFace{i}.png" for i in (1, 2)]
 MODEL_DICE = "Models/DiceBlock/KinopioDice.glb"
 
 MODEL_CHARACTERS = {
-    "BaseToad": "Models/Characters/Toad/ToadBase.glb",
+    "BaseToad": "Models/Characters/BEH/BehP1.glb",
     "RedToad": "Models/Characters/BEH/BehP1.glb",
     "BlueToad": "Models/Characters/BEH/BehP2.glb",
     "GreenToad": "Models/Characters/BEH/BehP3.glb",
