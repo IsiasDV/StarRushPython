@@ -10,7 +10,7 @@ Guided layout & mechanics (image_290760.jpg):
     hop a few times, and play one of their voice lines.
   - REVEAL phase: If a hider is at a chosen spot, wait ~0.75s, then emerge (opacity -> 1.0) and
     play their death sound effect.
-  - 3 rounds max: Seekers win immediately when both hiders are found; Hiders win after Round 3.
+  - 2 rounds max: Seekers win immediately when both hiders are found; Hiders win after Round 2.
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ class HideChocoSeekScene(BaseScene):
 
     name = "HideChocoSeek"
     MAP_SCALE = 0.10186
-    MAX_ROUNDS = 3
+    MAX_ROUNDS = 2
     INTRO_SECONDS = 2.6
     COUNTDOWN_SECONDS = 3.0
     HIDE_PICK_TIMEOUT = 10.0

@@ -25,6 +25,11 @@ _BG_ASPECT = 1000.0 / 750.0      # 1.333
 _PANEL_ASPECT = 720.0 / 340.0    # 2.118
 _START_ASPECT = 256.0 / 128.0    # 2.000
 
+# Transition timings (seconds)
+_FADE_UI_DUR = 0.28
+_ZOOM_OUT_DUR = 0.26
+_LAUNCH_TOTAL_DUR = 0.92
+
 # Minigame-specific controls & rules.
 # If "split": True, renders left/right columns aligned to the panel's built-in center divider!
 MINIGAME_INFO: dict[str, dict[str, Any]] = {
@@ -169,13 +174,22 @@ class PreMinigameMenuScene(BaseScene):
         self._ready_slots: set[int] = set()
         self._cpu_timers: dict[int, float] = {}
         self._slot_labels: dict[int, Text] = {}
+        self._slot_bgs: dict[int, Entity] = {}
+        self._fade_items: list[tuple[Any, Any, tuple[float, float] | None]] = []
+        self._bg: Entity | None = None
+        self._bg_base_scale: tuple[float, float] = (1.85, 1.06)
+        self._flash: Entity | None = None
         self._start_btn: Entity | None = None
         self._start_base_scale: tuple[float, float] = (0.28, 0.28 / _START_ASPECT)
         self._status_txt: Text | None = None
         self._guard: float = 0.0
         self._launching: bool = False
-        self._launch_timer: float = 0.0
+        self._launch_t: float = 0.0
         self._t: float = 0.0
+
+    def _register_fade(self, ent: Any, base_scale: tuple[float, float] | None = None) -> Any:
+        self._fade_items.append((ent, ent.color, base_scale))
+        return ent
 
     def _build_slots(self) -> list[dict[str, Any]]:
         is_mp = net_manager.mode in ("host", "client")
@@ -201,8 +215,10 @@ class PreMinigameMenuScene(BaseScene):
         self._ready_slots.clear()
         self._cpu_timers.clear()
         self._slot_labels.clear()
+        self._slot_bgs.clear()
+        self._fade_items.clear()
         self._launching = False
-        self._launch_timer = 0.0
+        self._launch_t = 0.0
         self._guard = 0.35
         self._t = 0.0
 
@@ -212,40 +228,57 @@ class PreMinigameMenuScene(BaseScene):
                 self._cpu_timers[int(s["slot"])] = 0.45 + idx * 0.16
 
         # Fullscreen background graphic
-        bg = self.track(Entity(
+        bg_w = max(1.85, camera.aspect_ratio * 1.06)
+        bg_h = 1.08
+        self._bg_base_scale = (bg_w, bg_h)
+        self._bg = self.track(Entity(
             parent=camera.ui,
             model="quad",
             texture=TEX_PREMG_BG,
             position=(0.0, 0.0, 0.10),
-            scale=(max(1.85, camera.aspect_ratio * 1.05), max(1.06, 1.06)),
+            scale=(bg_w, bg_h),
             shader=unlit_shader,
         ))
-        _set_alpha_blend(bg)
+        _set_alpha_blend(self._bg)
+
+        # Subtle white flash overlay used at the end of the center-zoom transition
+        self._flash = self.track(Entity(
+            parent=camera.ui,
+            model="quad",
+            position=(0.0, 0.0, -0.85),
+            scale=(bg_w * 1.5, bg_h * 1.5),
+            color=color.rgba(1.0, 1.0, 0.96, 0.0),
+            shader=unlit_shader,
+        ))
+        _set_alpha_blend(self._flash)
 
         # Title
-        self.track(Text(
+        title_txt = self.track(Text(
             text=str(info.get("title", "MINIGAME")),
             origin=(0, 0),
             position=(0.0, 0.43, -0.50),
-            scale=1.65,
+            scale=1.70,
             color=color.rgba(*color_rgb(255, 232, 118)),
             font=FONT_PARTY_CONFETTI,
         ))
+        self._register_fade(title_txt)
 
         pw = 0.80
         ph = pw / _PANEL_ASPECT  # ~0.378
+        panel_s = (pw * 0.94, ph * 0.94)
 
-        # Controls Panel (left side slightly higher or top-left)
+        # Controls Panel (left side)
         ctrl_y = 0.16
         ctrl_panel = self.track(Entity(
             parent=camera.ui,
             model="quad",
             texture=TEX_PREMG_CONTROLS,
             position=(-0.43, ctrl_y, -0.10),
-            scale=(pw * 0.94, ph * 0.94),
+            scale=panel_s,
             shader=unlit_shader,
         ))
         _set_alpha_blend(ctrl_panel)
+        self._register_fade(ctrl_panel, panel_s)
 
         # How To Play / Rules Panel (right side)
         rules_panel = self.track(Entity(
@@ -253,61 +286,84 @@ class PreMinigameMenuScene(BaseScene):
             model="quad",
             texture=TEX_PREMG_RULES,
             position=(0.43, ctrl_y, -0.10),
-            scale=(pw * 0.94, ph * 0.94),
+            scale=panel_s,
             shader=unlit_shader,
         ))
         _set_alpha_blend(rules_panel)
+        self._register_fade(rules_panel, panel_s)
 
-        dark_txt = color.rgba(*color_rgb(24, 28, 42))
+        # High-contrast dark ink + rounded Party Confetti font for readability over bright panels
+        dark_txt = color.rgba(*color_rgb(18, 22, 36))
         if info.get("split", False):
-            # Left/Right text aligned neatly on either side of each panel's center divider
             for px, l_key, r_key in (
                 (-0.43, "controls_left", "controls_right"),
                 (0.43, "rules_left", "rules_right"),
             ):
-                self.track(Text(
+                lt = self.track(Text(
                     text=str(info.get(l_key, "")),
                     origin=(0, 0),
                     position=(px - 0.185, ctrl_y - 0.025, -0.35),
-                    scale=0.72,
+                    scale=0.80,
                     color=dark_txt,
+                    font=FONT_PARTY_CONFETTI,
                 ))
-                self.track(Text(
+                rt = self.track(Text(
                     text=str(info.get(r_key, "")),
                     origin=(0, 0),
                     position=(px + 0.185, ctrl_y - 0.025, -0.35),
-                    scale=0.72,
+                    scale=0.80,
                     color=dark_txt,
+                    font=FONT_PARTY_CONFETTI,
                 ))
+                self._register_fade(lt)
+                self._register_fade(rt)
         else:
-            # Centered clean text across each panel
-            self.track(Text(
+            ct = self.track(Text(
                 text=str(info.get("controls", "")),
                 origin=(0, 0),
                 position=(-0.43, ctrl_y - 0.025, -0.35),
-                scale=0.82,
+                scale=0.92,
                 color=dark_txt,
+                font=FONT_PARTY_CONFETTI,
             ))
-            self.track(Text(
+            rt = self.track(Text(
                 text=str(info.get("rules", "")),
                 origin=(0, 0),
                 position=(0.43, ctrl_y - 0.025, -0.35),
-                scale=0.82,
+                scale=0.92,
                 color=dark_txt,
+                font=FONT_PARTY_CONFETTI,
             ))
+            self._register_fade(ct)
+            self._register_fade(rt)
 
-        # Ready status row for P1..P4
-        xs = (-0.48, -0.16, 0.16, 0.48)
+        # Ready status row for P1..P4 with crisp backing pills + dark text so bright glow never washes them out
+        xs = (-0.50, -0.17, 0.17, 0.50)
+        pill_scale = (0.30, 0.056)
         for i, s in enumerate(self._slots):
             sl = int(s["slot"])
+            pill = self.track(Entity(
+                parent=camera.ui,
+                model="quad",
+                position=(xs[i], -0.13, -0.38),
+                scale=pill_scale,
+                color=color.rgba(0.95, 0.96, 1.0, 0.86),
+                shader=unlit_shader,
+            ))
+            _set_alpha_blend(pill)
+            self._slot_bgs[sl] = pill
+            self._register_fade(pill, pill_scale)
+
             lbl = self.track(Text(
                 text=f"P{sl} ({s['role']}): WAIT",
                 origin=(0, 0),
                 position=(xs[i], -0.13, -0.45),
-                scale=0.95,
-                color=color.rgba(*color_rgb(225, 230, 245)),
+                scale=0.92,
+                color=color.rgba(*color_rgb(28, 30, 44)),
+                font=FONT_PARTY_CONFETTI,
             ))
             self._slot_labels[sl] = lbl
+            self._register_fade(lbl)
 
         # START ready button
         bw, bh = 0.30, 0.30 / _START_ASPECT
@@ -323,27 +379,66 @@ class PreMinigameMenuScene(BaseScene):
         ))
         _set_alpha_blend(self._start_btn)
 
+        # Bottom prompt pill + dark readable text
+        prompt_scale = (0.64, 0.048)
+        prompt_bg = self.track(Entity(
+            parent=camera.ui,
+            model="quad",
+            position=(0.0, -0.41, -0.38),
+            scale=prompt_scale,
+            color=color.rgba(0.08, 0.06, 0.04, 0.72),
+            shader=unlit_shader,
+        ))
+        _set_alpha_blend(prompt_bg)
+        self._register_fade(prompt_bg, prompt_scale)
+
         self._status_txt = self.track(Text(
             text="Press [A / Enter / Click START] when ready!",
             origin=(0, 0),
             position=(0.0, -0.41, -0.45),
-            scale=0.90,
-            color=color.rgba(*color_rgb(255, 244, 190)),
+            scale=0.92,
+            color=color.rgba(*color_rgb(255, 240, 175)),
+            font=FONT_PARTY_CONFETTI,
         ))
+        self._register_fade(self._status_txt)
 
     def _refresh_labels(self) -> None:
+        if self._launching:
+            return
         for s in self._slots:
             sl = int(s["slot"])
             lbl = self._slot_labels.get(sl)
+            pill = self._slot_bgs.get(sl)
             if lbl is None:
                 continue
             rdy = sl in self._ready_slots
             tag = "READY!" if rdy else "WAIT..."
             lbl.text = f"P{sl} ({s['role']}): {tag}"
             lbl.color = (
-                color.rgba(*color_rgb(120, 255, 145))
-                if rdy else color.rgba(*color_rgb(225, 230, 245))
+                color.rgba(*color_rgb(10, 118, 42))
+                if rdy else color.rgba(*color_rgb(30, 32, 46))
             )
+            if pill is not None:
+                pill.color = (
+                    color.rgba(0.84, 1.0, 0.87, 0.90)
+                    if rdy else color.rgba(0.95, 0.96, 1.0, 0.84)
+                )
+
+    def _begin_launch(self) -> None:
+        if self._launching:
+            return
+        self._launching = True
+        self._launch_t = 0.0
+        # Snapshot current colors right before fade-out so alpha ramps smoothly from current state
+        fresh: list[tuple[Any, Any, tuple[float, float] | None]] = []
+        for ent, _old_c, base_s in self._fade_items:
+            try:
+                fresh.append((ent, ent.color, base_s))
+            except Exception:
+                pass
+        self._fade_items = fresh
+        if self._status_txt is not None:
+            self._status_txt.text = "ALL READY! Starting..."
 
     def _launch_now(self) -> None:
         setattr(state, "_skip_pre_mg_once", True)
@@ -365,8 +460,56 @@ class PreMinigameMenuScene(BaseScene):
             elif mt == "pre_mg_go" and net_manager.mode == "client":
                 tgt = str(msg.get("scene", self.target_scene) or self.target_scene)
                 self.target_scene = tgt
-                self._launch_now()
+                self._begin_launch()
                 return
+
+    def _update_launch_anim(self, dt: float) -> None:
+        self._launch_t += dt
+        t = self._launch_t
+
+        # 1. Fade out all menu panels, texts, pills, and START button
+        ui_p = min(1.0, max(0.0, t / _FADE_UI_DUR))
+        ui_alpha = 1.0 - (ui_p * ui_p)
+        panel_s_mul = 1.0 - 0.06 * ui_p
+        for ent, base_c, base_s in self._fade_items:
+            try:
+                ent.color = color.rgba(base_c.r, base_c.g, base_c.b, base_c.a * ui_alpha)
+                if base_s is not None:
+                    ent.scale = (base_s[0] * panel_s_mul, base_s[1] * panel_s_mul)
+            except Exception:
+                pass
+        if self._start_btn is not None:
+            try:
+                bc = self._start_btn.color
+                self._start_btn.color = color.rgba(bc.r, bc.g, bc.b, ui_alpha)
+                bw, bh = self._start_base_scale
+                self._start_btn.scale = (bw * panel_s_mul, bh * panel_s_mul)
+            except Exception:
+                pass
+
+        # 2. Background smooth zoom-out anticipation -> smooth zoom into center square
+        if self._bg is not None:
+            bw, bh = self._bg_base_scale
+            if t < _ZOOM_OUT_DUR:
+                u = t / _ZOOM_OUT_DUR
+                # Smooth ease-out pullback: 1.00 -> 0.88
+                e = 1.0 - (1.0 - u) * (1.0 - u)
+                zm = 1.0 - 0.12 * e
+            else:
+                v = min(1.0, (t - _ZOOM_OUT_DUR) / max(0.01, _LAUNCH_TOTAL_DUR - _ZOOM_OUT_DUR))
+                # Smooth ease-in cubic dive into the glowing center: 0.88 -> 4.60
+                e = v * v * v
+                zm = 0.88 + (4.60 - 0.88) * e
+            self._bg.scale = (bw * zm, bh * zm)
+
+        # 3. Soft warm-white flash over final 0.28s into the minigame
+        if self._flash is not None:
+            f_start = _LAUNCH_TOTAL_DUR - 0.28
+            fp = min(1.0, max(0.0, (t - f_start) / 0.28))
+            self._flash.color = color.rgba(1.0, 1.0, 0.96, fp * fp)
+
+        if self._launch_t >= _LAUNCH_TOTAL_DUR:
+            self._launch_now()
 
     def update(self, dt: float) -> None:
         super().update(dt)
@@ -382,9 +525,7 @@ class PreMinigameMenuScene(BaseScene):
             return
 
         if self._launching:
-            self._launch_timer -= dt
-            if self._launch_timer <= 0.0:
-                self._launch_now()
+            self._update_launch_anim(dt)
             return
 
         # Auto-ready CPUs
@@ -447,10 +588,7 @@ class PreMinigameMenuScene(BaseScene):
         # Check all players ready -> host launches everyone together!
         all_slots = {int(s["slot"]) for s in self._slots}
         if net_manager.mode != "client" and all_slots and all_slots.issubset(self._ready_slots):
-            self._launching = True
-            self._launch_timer = 0.25
-            if self._status_txt is not None:
-                self._status_txt.text = "ALL READY! Starting..."
+            self._begin_launch()
             if net_manager.mode == "host":
                 net_manager.broadcast_or_send({
                     "type": "pre_mg_go",

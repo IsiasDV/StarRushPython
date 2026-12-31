@@ -2038,14 +2038,46 @@ class MenuSelect2DScene(BaseScene):
             self._return_to_game_setup()
             return
 
+        loc = state.StoredValues.GameValues.Location
         can_use_back = not (self._mp_active and net_manager.mode == "client")
+        can_edit_teams = (
+            loc == "MiniGameSelect"
+            and self._minigame_menu_spawned
+            and not self._entering_minigame
+            and bool(self._team_pills)
+            and can_use_back
+        )
+
+        # Read directional presses ONCE per frame so cards -> team setter -> back button never fight!
+        pressed_down = inp.axis_pushed_once(1, "Down")
+        pressed_up = inp.axis_pushed_once(1, "Up")
+        pressed_left = inp.axis_pushed_once(1, "Left") if self._team_focus else False
+        pressed_right = inp.axis_pushed_once(1, "Right") if self._team_focus else False
+
+        if not can_edit_teams and self._team_focus:
+            self._team_focus = False
+
         if can_use_back:
-            if inp.axis_pushed_once(1, "Down"):
-                self._select_back_focused = True
-            elif inp.axis_pushed_once(1, "Up"):
-                self._select_back_focused = False
+            if self._select_back_focused:
+                if pressed_up:
+                    self._select_back_focused = False
+                    if can_edit_teams:
+                        self._team_focus = True
+                        self._team_cursor = max(0, min(len(self._team_pills) - 1, self._team_cursor))
+            elif self._team_focus:
+                if pressed_down:
+                    self._team_focus = False
+                    self._select_back_focused = True
+            else:
+                if pressed_down:
+                    if can_edit_teams:
+                        self._team_focus = True
+                        self._team_cursor = max(0, min(len(self._team_pills) - 1, self._team_cursor))
+                    else:
+                        self._select_back_focused = True
         else:
             self._select_back_focused = False
+
         back_hov = False
         if self.select_back_btn and self.select_back_btn.get("bg") is not None:
             try:
@@ -2054,6 +2086,7 @@ class MenuSelect2DScene(BaseScene):
                 back_hov = False
         if mouse_moved and back_hov and can_use_back:
             self._select_back_focused = True
+            self._team_focus = False
         self._set_btn_focus(self.select_back_btn, back_hov or self._select_back_focused)
         if can_use_back and (
             (back_hov and just_clicked)
@@ -2064,13 +2097,31 @@ class MenuSelect2DScene(BaseScene):
                 net_manager.broadcast_or_send({"type": "mp_phase", "phase": "setup"})
             self._return_to_game_setup()
             return
+
+        # Keep team pill highlight visuals synced even while Back button is focused
+        if can_edit_teams:
+            n_pills = len(self._team_pills)
+            self._team_cursor = max(0, min(n_pills - 1, self._team_cursor))
+            for pi, pill in enumerate(self._team_pills):
+                pbg = pill.get("bg")
+                phl = pill.get("hl")
+                if pbg is None:
+                    continue
+                foc = self._team_focus and (pi == self._team_cursor)
+                bs = pill.get("base_scale")
+                if bs is not None:
+                    mul = 1.10 if foc else 1.0
+                    pbg.scale_x = bs[0] * mul
+                    pbg.scale_y = bs[1] * mul
+                if phl is not None:
+                    phl.enabled = bool(foc)
+
         if self._select_back_focused:
             if mouse_moved and not back_hov:
                 self._select_back_focused = False
             else:
                 return
 
-        loc = state.StoredValues.GameValues.Location
         if loc == "MiniGameSelect":
             if self._minigame_menu_spawned and not self._entering_minigame:
                 # Arrow button hover & click (also Q/E or LB/RB)
@@ -2078,23 +2129,8 @@ class MenuSelect2DScene(BaseScene):
                 next_hov = bool(self.mg_next_btn and self.mg_next_btn["bg"].hovered)
                 self._set_btn_focus(self.mg_prev_btn, prev_hov)
                 self._set_btn_focus(self.mg_next_btn, next_hov)
-                can_edit_teams = bool(self._team_pills) and not (self._mp_active and net_manager.mode == "client")
                 if can_edit_teams:
                     n_pills = len(self._team_pills)
-                    self._team_cursor = max(0, min(n_pills - 1, self._team_cursor))
-                    # Visual focus highlight on the active team pill when controller focus is down on the team bar
-                    for pi, pill in enumerate(self._team_pills):
-                        pbg = pill.get("bg")
-                        if pbg is None:
-                            continue
-                        foc = self._team_focus and (pi == self._team_cursor)
-                        bs = pill.get("base_scale")
-                        if bs is not None:
-                            mul = 1.12 if foc else 1.0
-                            pbg.scale_x = bs[0] * mul
-                            pbg.scale_y = bs[1] * mul
-                        else:
-                            pbg.scale_z = 1.0
                     if just_clicked:
                         for pi, pill in enumerate(self._team_pills):
                             if pill["bg"] is not None and pill["bg"].hovered:
@@ -2102,22 +2138,18 @@ class MenuSelect2DScene(BaseScene):
                                 self._on_team_pill_clicked(int(pill["slot"]))
                                 return
                     if self._team_focus:
-                        if inp.axis_pushed_once(1, "Left"):
+                        if pressed_left:
                             self._team_cursor = (self._team_cursor - 1) % n_pills
                             return
-                        if inp.axis_pushed_once(1, "Right"):
+                        if pressed_right:
                             self._team_cursor = (self._team_cursor + 1) % n_pills
                             return
-                        if inp.axis_pushed_once(1, "Up") or inp.button_just_released(1, "B"):
+                        if pressed_up or inp.button_just_released(1, "B"):
                             self._team_focus = False
                             return
                         if inp.button_just_released(1, "A"):
                             self._on_team_pill_clicked(int(self._team_pills[self._team_cursor]["slot"]))
                             return
-                        return
-                    elif inp.axis_pushed_once(1, "Down"):
-                        self._team_focus = True
-                        self._team_cursor = max(0, min(n_pills - 1, self._team_cursor))
                         return
                 if prev_hov and just_clicked:
                     self._switch_mg_submenu(-1)
