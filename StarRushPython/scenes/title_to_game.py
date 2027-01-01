@@ -12,7 +12,7 @@ from ursina.shaders import unlit_shader
 from scenes.base import BaseScene
 from state import state
 from network import net_manager
-from settings import settings, list_audio_output_devices, short_device_label
+from settings import settings, list_audio_output_devices, short_device_label, RESOLUTION_MODES, apply_resolution_mode
 from model_utils import (
     fit_glb_to_size,
     AnimatedToad,
@@ -399,31 +399,41 @@ class TitleToGameScene(BaseScene):
         )
 
         # Row 5: Audio Output
-        lbl_aud = make_row_label("Audio Output", -0.135)
+        lbl_aud = make_row_label("Audio Output", -0.125)
         self.audio_btn = add_btn(
             short_device_label(settings.audio_device, 16),
-            0.165, -0.135, 0.252, 0.050, self._cycle_audio_device,
+            0.165, -0.125, 0.252, 0.048, self._cycle_audio_device,
             text_scale=0.78,
         )
+
+        # Row 6: Resolution / Aspect Ratio (AUTO, 16:9, 4:3)
+        lbl_res = make_row_label("Resolution", -0.188)
+        self.res_btn = add_btn(
+            self._resolution_label(),
+            0.165, -0.188, 0.252, 0.048, lambda: self._cycle_resolution_mode(1),
+            text_scale=0.80,
+        )
+
         self.audio_note = self.track(Text(
             text="Restart game to apply audio output", origin=(0, 0),
-            position=(0.0, -0.195, -0.62), scale=0.66, color=color.rgba(*color_rgb(205, 228, 255)),
+            position=(0.0, -0.232, -0.62), scale=0.60, color=color.rgba(*color_rgb(205, 228, 255)),
             font=FONT_PARTY_CONFETTI, enabled=False,
         ))
 
         # DONE button cleanly inside the gold frame
         close_btn = add_btn(
-            "DONE", 0.0, -0.246, 0.21, 0.056, lambda: self._set_settings_open(False),
-            bg_rgb=(42, 184, 88), hover_rgb=(66, 212, 114), text_scale=1.05,
+            "DONE", 0.0, -0.278, 0.20, 0.050, lambda: self._set_settings_open(False),
+            bg_rgb=(42, 184, 88), hover_rgb=(66, 212, 114), text_scale=1.00,
         )
 
-        self._settings_row_labels = [lbl_sfx, lbl_mus, lbl_fs, lbl_fov, lbl_aud]
+        self._settings_row_labels = [lbl_sfx, lbl_mus, lbl_fs, lbl_fov, lbl_aud, lbl_res]
         self._settings_row_buttons = [
             [sfx_minus, sfx_plus],
             [mus_minus, mus_plus],
             [self.fs_btn],
             [self.fov_btn],
             [self.audio_btn],
+            [self.res_btn],
             [close_btn],
         ]
         for row_idx, rbtns in enumerate(self._settings_row_buttons):
@@ -486,6 +496,8 @@ class TitleToGameScene(BaseScene):
                 self._toggle_leader_crown()
             elif self._settings_cursor_idx == 4:
                 self._cycle_audio_device(-1)
+            elif self._settings_cursor_idx == 5:
+                self._cycle_resolution_mode(-1)
         elif inp.axis_pushed_once(1, "Right"):
             if self._settings_cursor_idx == 0:
                 self._adjust_sfx(0.1)
@@ -497,6 +509,8 @@ class TitleToGameScene(BaseScene):
                 self._toggle_leader_crown()
             elif self._settings_cursor_idx == 4:
                 self._cycle_audio_device(1)
+            elif self._settings_cursor_idx == 5:
+                self._cycle_resolution_mode(1)
 
         # Confirm with A / Enter
         if inp.button_just_released(1, "A"):
@@ -507,6 +521,8 @@ class TitleToGameScene(BaseScene):
             elif self._settings_cursor_idx == 4:
                 self._cycle_audio_device(1)
             elif self._settings_cursor_idx == 5:
+                self._cycle_resolution_mode(1)
+            elif self._settings_cursor_idx == 6:
                 self._set_settings_open(False)
                 return
 
@@ -562,6 +578,27 @@ class TitleToGameScene(BaseScene):
             self.fov_btn["bg_rgb"] = (42, 184, 88) if on else (86, 108, 142)
             self.fov_btn["hover_rgb"] = (66, 212, 114) if on else (112, 136, 174)
             self.fov_btn["bg"].color = color.rgba(*color_rgb(*self.fov_btn["bg_rgb"]))
+
+    def _resolution_label(self) -> str:
+        mode = str(getattr(settings, "resolution_mode", "AUTO") or "AUTO").upper()
+        if mode == "16:9":
+            return "16:9 (1280x720)"
+        if mode == "4:3":
+            return "4:3 (800x600)"
+        return "AUTO"
+
+    def _cycle_resolution_mode(self, step: int = 1) -> None:
+        cur = str(getattr(settings, "resolution_mode", "AUTO") or "AUTO").upper()
+        try:
+            idx = RESOLUTION_MODES.index(cur)
+        except ValueError:
+            idx = 0
+        nxt = RESOLUTION_MODES[(idx + step) % len(RESOLUTION_MODES)]
+        settings.resolution_mode = nxt
+        settings.save()
+        apply_resolution_mode(nxt, resize_window=True)
+        if getattr(self, "res_btn", None):
+            self.res_btn["txt"].text = self._resolution_label()
 
     def _cycle_audio_device(self, step: int = 1) -> None:
         if not self._audio_devices:

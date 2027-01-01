@@ -206,6 +206,7 @@ class ScramblePlayer:
     hop_t: float = 0.0
     hop_start: Vec3 = field(default_factory=lambda: Vec3(0, 0, 0))
     hop_end: Vec3 = field(default_factory=lambda: Vec3(0, 0, 0))
+    hop_arc_h: float = 0.85
     cpu_step_timer: float = 0.25
     finished_move: bool = False
     bonus_steps: int = 0
@@ -2656,12 +2657,40 @@ class ScrambledGamesScene(BaseScene):
         nxt = self.nodes[target_idx]
         if nxt.blocked:
             return
+        prev_idx = p.node_idx
         p.node_idx = target_idx
         ox, oz = self._node_spread_offset(p.slot, target_idx)
+        sx, sz = p.toad.x, p.toad.z
+        ex, ez = nxt.x + ox, nxt.z + oz
+        # Lock hop height ONCE at takeoff so the jump curve is 100% smooth (never jitters mid-air)
+        arc_h = 0.85
+        seg_x, seg_z = ex - sx, ez - sz
+        seg_len2 = seg_x * seg_x + seg_z * seg_z
+        for other in self.players:
+            if other.slot == p.slot or other.spawn_jump_active:
+                continue
+            if not getattr(other.toad.root, "visible", True):
+                continue
+            same_tile = other.node_idx in (target_idx, prev_idx)
+            if seg_len2 > 1e-4:
+                u = max(0.0, min(1.0, ((other.toad.x - sx) * seg_x + (other.toad.z - sz) * seg_z) / seg_len2))
+                cx_p = sx + seg_x * u
+                cz_p = sz + seg_z * u
+                near_path = math.hypot(other.toad.x - cx_p, other.toad.z - cz_p) < 1.10
+            else:
+                near_path = False
+            if same_tile or near_path:
+                # Deterministic clearance when two players hop across each other at the same time
+                if other.hop_active and p.slot < other.slot:
+                    arc_h = max(arc_h, 1.40)
+                else:
+                    arc_h = max(arc_h, 2.35)
+                break
         p.hop_active = True
         p.hop_t = 0.0
-        p.hop_start = Vec3(p.toad.x, cur.y + 0.26, p.toad.z)
-        p.hop_end = Vec3(nxt.x + ox, nxt.y + 0.26, nxt.z + oz)
+        p.hop_arc_h = arc_h
+        p.hop_start = Vec3(sx, cur.y + 0.26, sz)
+        p.hop_end = Vec3(ex, nxt.y + 0.26, ez)
         p.moves_left = max(0, p.moves_left - 1)
         dx = nxt.x - cur.x
         dz = nxt.z - cur.z
@@ -3437,44 +3466,28 @@ class ScrambledGamesScene(BaseScene):
             if p.hop_active:
                 p.hop_t = min(1.0, p.hop_t + dt / HOP_DURATION)
                 t = p.hop_t
-                hx = lerp(p.hop_start.x, p.hop_end.x, t)
-                hz = lerp(p.hop_start.z, p.hop_end.z, t)
-                # Automatically vault high over any player in the path or on the destination tile
-                arc_h = 0.85
-                sx_dir = p.hop_end.x - p.hop_start.x
-                sz_dir = p.hop_end.z - p.hop_start.z
-                seg_len2 = sx_dir * sx_dir + sz_dir * sz_dir
-                for other in self.players:
-                    if other.slot == p.slot or other.spawn_jump_active:
-                        continue
-                    if not getattr(other.toad.root, "visible", True):
-                        continue
-                    if seg_len2 > 1e-4:
-                        u = max(0.0, min(1.0, ((other.toad.x - p.hop_start.x) * sx_dir + (other.toad.z - p.hop_start.z) * sz_dir) / seg_len2))
-                        cx_p = p.hop_start.x + sx_dir * u
-                        cz_p = p.hop_start.z + sz_dir * u
-                        close_path = math.hypot(other.toad.x - cx_p, other.toad.z - cz_p) < 1.05
-                    else:
-                        close_path = False
-                    same_dest = (other.node_idx == p.node_idx) or (math.hypot(other.toad.x - p.hop_end.x, other.toad.z - p.hop_end.z) < 0.95)
-                    if close_path or same_dest:
-                        # Deterministic height when two movers cross simultaneously
-                        if other.hop_active and p.slot < other.slot:
-                            arc_h = max(arc_h, 1.45)
-                        else:
-                            arc_h = max(arc_h, 2.30)
-                        break
-                arc = math.sin(t * math.pi) * arc_h
-                p.toad.x = hx
+                # Smooth, locked parabolic hop — zero jitter, zero shoving!
+                arc = math.sin(t * math.pi) * p.hop_arc_h
+                p.toad.x = lerp(p.hop_start.x, p.hop_end.x, t)
                 p.toad.y = lerp(p.hop_start.y, p.hop_end.y, t) + arc
-                p.toad.z = hz
+                p.toad.z = lerp(p.hop_start.z, p.hop_end.z, t)
                 if p.hop_t >= 1.0:
                     p.hop_active = False
+                    p.toad.x, p.toad.y, p.toad.z = p.hop_end.x, p.hop_end.y, p.hop_end.z
                     self._on_player_landed(p)
-                    self._apply_node_spread()
                     if p.role == "Human" and p.moves_left > 0:
                         self._refresh_neighbor_highlights()
-        self._separate_board_players(0.92)
+        # Gently glide standing players toward their clean tile spread offset (never shoves or jitters)
+        spread_blend = min(1.0, dt * 8.5)
+        for p in self.players:
+            if p.hop_active or p.spawn_jump_active:
+                continue
+            nd = self.nodes[p.node_idx]
+            ox, oz = self._node_spread_offset(p.slot, p.node_idx)
+            tx, ty, tz = nd.x + ox, nd.y + 0.26, nd.z + oz
+            p.toad.x = lerp(p.toad.x, tx, spread_blend)
+            p.toad.y = lerp(p.toad.y, ty, spread_blend)
+            p.toad.z = lerp(p.toad.z, tz, spread_blend)
 
         # Exit Lobby button (multiplayer)
         if self.exit_lobby_btn is not None:

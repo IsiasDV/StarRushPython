@@ -7,6 +7,47 @@ import os
 from dataclasses import dataclass, asdict
 
 SETTINGS_FILE = "settings.json"
+RESOLUTION_MODES = ("AUTO", "16:9", "4:3")
+RESOLUTION_SIZES: dict[str, tuple[int, int]] = {
+    "16:9": (1280, 720),
+    "4:3": (800, 600),
+}
+_UI_REF_ASPECT = 1.667  # Reference 800x480 design span
+
+
+def sync_ui_scale(forced_aspect: float | None = None) -> None:
+    """Auto-fit camera.ui uniformly on narrower displays (e.g. FlipX 4:3) so nothing clips."""
+    try:
+        from ursina import camera
+        ar = float(forced_aspect) if forced_aspect is not None else float(camera.aspect_ratio)
+        if ar <= 0.1:
+            return
+        fit = min(1.0, ar / _UI_REF_ASPECT)
+        if abs(camera.ui.scale_x - fit) > 1e-4 or abs(camera.ui.scale_y - fit) > 1e-4:
+            camera.ui.scale = (fit, fit, 1.0)
+    except Exception:
+        pass
+
+
+def apply_resolution_mode(mode: str, resize_window: bool = True) -> None:
+    """Apply AUTO / 16:9 / 4:3 resolution mode and keep camera.ui auto-fitted."""
+    m = str(mode or "AUTO").upper()
+    if m not in RESOLUTION_MODES:
+        m = "AUTO"
+    if resize_window and m in RESOLUTION_SIZES:
+        try:
+            from ursina import window
+            if not getattr(window, "fullscreen", False):
+                tw, th = RESOLUTION_SIZES[m]
+                window.size = (tw, th)
+        except Exception:
+            pass
+    if m == "4:3":
+        sync_ui_scale(4.0 / 3.0)
+    elif m == "16:9":
+        sync_ui_scale(16.0 / 9.0)
+    else:
+        sync_ui_scale(None)
 
 
 def list_audio_output_devices() -> list[str]:
@@ -58,6 +99,7 @@ class GameSettings:
     show_leader_crown: bool = True
     show_debug_markers: bool = False
     audio_device: str = "Default"
+    resolution_mode: str = "AUTO"
 
     def save(self, path: str = SETTINGS_FILE) -> None:
         try:
@@ -80,6 +122,7 @@ class GameSettings:
                     show_leader_crown=bool(data.get("show_leader_crown", True)),
                     show_debug_markers=bool(data.get("show_debug_markers", False)),
                     audio_device=str(data.get("audio_device", "Default")),
+                    resolution_mode=str(data.get("resolution_mode", "AUTO")).upper() if str(data.get("resolution_mode", "AUTO")).upper() in RESOLUTION_MODES else "AUTO",
                 )
             except Exception:
                 pass

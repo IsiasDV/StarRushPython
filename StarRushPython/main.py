@@ -16,7 +16,7 @@ except Exception:
 from ursina import Ursina, window, time, held_keys
 
 from data.assets import WINDOW_WIDTH, WINDOW_HEIGHT
-from settings import settings, apply_audio_device_prc
+from settings import settings, apply_audio_device_prc, apply_resolution_mode, sync_ui_scale
 from state import state
 from input_handler import InputHandler
 from pause_menu import PauseMenuPreset
@@ -145,9 +145,14 @@ def main() -> None:
     manager = SceneManager(inp)
     pause_menu = PauseMenuPreset()
     quick_chat = QuickChatPreset()
+    if settings.resolution_mode in ("16:9", "4:3"):
+        apply_resolution_mode(settings.resolution_mode, resize_window=True)
+    else:
+        sync_ui_scale()
     manager.change_scene("TitletoGame")
 
     def update() -> None:
+        sync_ui_scale()
         inp.begin_frame(held_keys)
         try:
             if quick_chat.update(time.dt, manager, inp):
