@@ -143,7 +143,15 @@ BOSS_ROSTER = [
 ROULETTE_GAMES = [
     ("You win some...", "TestPointsGame01", "MiniGames"),
     ("Swift Ascend", "SwiftAscend", "SwiftAscend"),
+    ("Deh Touch!", "DehTouch", "DehTouch"),
+]
+# Uncategorized pool when Scramble Minigame Shuffle is set to "all" (excludes bosses)
+ALL_NON_BOSS_MINIGAMES = [
     ("You win some...", "TestPointsGame01", "MiniGames"),
+    ("Swift Ascend", "SwiftAscend", "SwiftAscend"),
+    ("Deh Touch!", "DehTouch", "DehTouch"),
+    ("Solo Desert Dash", "Unnamed1v3", "Unnamed1v3"),
+    ("Hide Choco Seek", "HideChocoSeek", "HideChocoSeek"),
 ]
 # 5-round Scramble Party minigame roulette pools by style
 PARTY_MG_POOLS = {
@@ -477,6 +485,16 @@ class ScrambledGamesScene(BaseScene):
                 nd.marker_entity.visible = True
         if self._pedestal_boss_model is not None:
             self._pedestal_boss_model.root.visible = not self._boss_space_cleared
+
+    def _get_active_mg_pool(self, style: str | None = None) -> list[tuple[str, str, str]]:
+        if str(getattr(state, "scramble_mg_shuffle", "structured") or "structured").lower() == "all":
+            return list(ALL_NON_BOSS_MINIGAMES)
+        return list(PARTY_MG_POOLS.get(style or self._mg_style, ROULETTE_GAMES))
+
+    def _get_active_mg_style_label(self) -> str:
+        if str(getattr(state, "scramble_mg_shuffle", "structured") or "structured").lower() == "all":
+            return "ALL"
+        return self._mg_style_label
 
     def _pick_random_unused_boss(self) -> str:
         remaining = [str(b["id"]) for b in BOSS_ROSTER if str(b["id"]) not in self._used_boss_ids]
@@ -1611,9 +1629,9 @@ class ScrambledGamesScene(BaseScene):
         self.phase = "MG_HIGHLIGHT"
         self.phase_timer = 3.0
         if self.phase_text:
-            _pool = PARTY_MG_POOLS.get(self._mg_style, ROULETTE_GAMES)
+            _pool = self._get_active_mg_pool(self._mg_style)
             mg_title = _pool[self._mg_target_idx % len(_pool)][0]
-            txt = f"{mg_title} ({self._mg_style_label})!"
+            txt = f"{mg_title} ({self._get_active_mg_style_label()})!"
             if self.phase_text.text != txt:
                 self.phase_text.text = txt
 
@@ -2537,9 +2555,9 @@ class ScrambledGamesScene(BaseScene):
         self._set_player_menu_visible(False)
         self._clear_shop_ui()
         self._set_duel_cards_visible(True)
-        _pool = PARTY_MG_POOLS.get(self._mg_style, ROULETTE_GAMES)
+        _pool = self._get_active_mg_pool(self._mg_style)
         for i, lbl in enumerate(self._duel_card_labels):
-            lbl.text = f"{_pool[i % len(_pool)][0]}\n({self._mg_style_label})"
+            lbl.text = f"{_pool[i % len(_pool)][0]}\n({self._get_active_mg_style_label()})"
         if self.phase_text:
             self.phase_text.text = f"Round {self.round_num} Minigame! ({self._mg_style_label})"
         if self.hud_hint:
@@ -4029,7 +4047,7 @@ class ScrambledGamesScene(BaseScene):
                 self._duel_fade.alpha = self._mg_fade_t
             if self._mg_fade_t >= 1.0:
                 self._save_board_snapshot()
-                _pool = PARTY_MG_POOLS.get(self._mg_style, ROULETTE_GAMES)
+                _pool = self._get_active_mg_pool(self._mg_style)
                 _, mg_id, mg_scene = _pool[self._mg_target_idx % len(_pool)]
                 state.StoredValues.MinigameSelect = mg_id
                 setattr(state, "scramble_duel_active", False)

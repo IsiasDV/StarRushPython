@@ -46,15 +46,16 @@ _AUTO_RELAY_TYPES = frozenset({
     "beh_state", "bs_action", "bs_boss_hit", "bs_finish", "bs_finisher", "bs_init",
     "bs_jump", "bs_move", "bs_pvp_hit", "bs_ready", "bs_state", "bs_stomp",
     "bs_stomp_req", "chat_msg", "desert_attack", "desert_dash", "desert_hit", "desert_input",
-    "desert_phase", "desert_punch", "desert_state", "exit_lobby", "goto_mode_select", "hcs_phase",
+    "desert_phase", "desert_punch", "desert_state", "dt_finish", "dt_init", "dt_input",
+    "dt_phase", "dt_state", "dt_tag", "exit_lobby", "goto_mode_select", "hcs_phase",
     "hcs_pick", "hcs_state", "item_action", "lobby_jump", "lobby_punch", "lobby_sfx",
     "lobby_state", "lobby_sync", "mp_boss_count", "mp_cpu_count", "mp_cursor", "mp_launch",
-    "mp_mg_submenu", "mp_mg_teams", "mp_phase", "mp_pick", "mp_replay", "mp_sfx",
-    "mp_sfx_req", "mp_slots", "phase", "placeholder_mg_phase", "player_elim", "player_state",
-    "pre_mg_go", "pre_mg_ready", "punch_fx", "punch_hit", "race_action", "sa_finish",
-    "sa_finish_banner", "sa_init", "sa_input", "sa_jump", "sa_next", "sa_ready",
-    "sa_state", "scramble_game_over", "scramble_move", "scramble_phase", "scramble_pick_item", "scramble_roll",
-    "scramble_state", "scramble_switch_dice", "winner_results_step", "world_state",
+    "mp_mg_shuffle", "mp_mg_submenu", "mp_mg_teams", "mp_phase", "mp_pick", "mp_replay",
+    "mp_sfx", "mp_sfx_req", "mp_slots", "phase", "placeholder_mg_phase", "player_elim",
+    "player_state", "pre_mg_go", "pre_mg_ready", "punch_fx", "punch_hit", "race_action",
+    "sa_finish", "sa_finish_banner", "sa_init", "sa_input", "sa_jump", "sa_next",
+    "sa_ready", "sa_state", "scramble_game_over", "scramble_move", "scramble_phase", "scramble_pick_item",
+    "scramble_roll", "scramble_state", "scramble_switch_dice", "winner_results_step", "world_state",
 })
 
 

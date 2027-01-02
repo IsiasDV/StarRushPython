@@ -57,6 +57,7 @@ class GlobalState:
         self.StoredValues = StoredValuesState()
         self.PlayerIdentification = PlayerIdentificationState()
         self.scramble_bosses_total: int = 3
+        self.scramble_mg_shuffle: str = "structured"
         self.scramble_bosses_defeated: int = 0
         self.scramble_final_results: list[dict] = []
         self.scramble_result_timers: list[float] = []

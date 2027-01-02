@@ -34,6 +34,7 @@ from scenes.silence_beh_street import SilenceBehStreetScene
 from scenes.winner_star_results import WinnerStarResultsScene
 from scenes.placeholder_minigames import Unnamed1v3Scene
 from scenes.hide_choco_seek import HideChocoSeekScene
+from scenes.deh_touch import DehTouchScene
 from scenes.pre_minigame_menu import PreMinigameMenuScene
 
 
@@ -50,6 +51,7 @@ SCENE_REGISTRY: dict[str, type[BaseScene]] = {
     "WinnerStarResults": WinnerStarResultsScene,
     "Unnamed1v3": Unnamed1v3Scene,
     "HideChocoSeek": HideChocoSeekScene,
+    "DehTouch": DehTouchScene,
     "PreMinigameMenu": PreMinigameMenuScene,
 }
 
@@ -64,7 +66,7 @@ class SceneManager:
         return self._stack[-1] if self._stack else None
 
     _MINIGAME_SCENES = frozenset({
-        "MiniGames", "Unnamed1v3", "SwiftAscend", "BossStomp", "SilenceBehStreet", "HideChocoSeek",
+        "MiniGames", "Unnamed1v3", "SwiftAscend", "BossStomp", "SilenceBehStreet", "HideChocoSeek", "DehTouch",
     })
 
     def change_scene(self, scene_name: str) -> None:

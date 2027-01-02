@@ -81,7 +81,7 @@ MINIGAME_SUBMENUS = [
         "games": [
             {"GameID": "You win some..", "label": "You win some..", "locked": False},
             {"GameID": "Swift Ascend", "label": "Swift Ascend", "locked": False, "thumbnail": TEX_MG_SWIFT_ASCEND},
-            {"GameID": "4P_Slot03", "label": "Coming Soon", "locked": True},
+            {"GameID": "Deh Touch!", "label": "Deh Touch!", "locked": False},
             {"GameID": "4P_Slot04", "label": "Coming Soon", "locked": True},
         ],
     },
@@ -226,6 +226,9 @@ class MenuSelect2DScene(BaseScene):
         self._boss_minus_btn: Entity | None = None
         self._boss_plus_btn: Entity | None = None
         self._boss_val_txt: Text | None = None
+        self._mg_shuffle_mode: str = str(getattr(state, 'scramble_mg_shuffle', 'structured') or 'structured').lower()
+        self._shuffle_toggle_btn: Entity | None = None
+        self._shuffle_val_txt: Text | None = None
         self._boss_lbl_txt: Text | None = None
         self._team_setter_ents: list[Any] = []
         self._team_pills: list[dict[str, Any]] = []
@@ -1576,29 +1579,30 @@ class MenuSelect2DScene(BaseScene):
             color=color.white,
             font=FONT_PARTY_CONFETTI,
         ))
-        # Boss counter at bottom middle of Scramble Map Select
+        # Boss counter (bottom-left) + Minigame Shuffle toggle (bottom-right) on Scramble Map Select
         self._boss_count = max(1, min(5, int(getattr(state, "scramble_bosses_total", 3))))
+        bx = -0.255
         self.track(Entity(
             parent=camera.ui,
             model="quad",
-            position=(0.0, -0.37, -0.34),
-            scale=(0.46, 0.125),
+            position=(bx, -0.37, -0.34),
+            scale=(0.44, 0.125),
             color=color.rgba(*color_rgb(38, 22, 66, 232)),
             shader=unlit_shader,
         ))
         self._boss_lbl_txt = self.track(Text(
             text="BOSSES TO DEFEAT",
             origin=(0, 0),
-            position=(0.0, -0.335, -0.38),
-            scale=0.68,
+            position=(bx, -0.335, -0.38),
+            scale=0.66,
             color=color.rgba(*color_rgb(255, 224, 92)),
             font=FONT_PARTY_CONFETTI,
         ))
         self._boss_minus_btn = self.track(Entity(
             parent=camera.ui,
             model="quad",
-            position=(-0.145, -0.392, -0.38),
-            scale=(0.075, 0.062),
+            position=(bx - 0.14, -0.392, -0.38),
+            scale=(0.072, 0.062),
             color=color.rgba(*color_rgb(186, 72, 54, 245)),
             shader=unlit_shader,
             collider="box",
@@ -1606,7 +1610,7 @@ class MenuSelect2DScene(BaseScene):
         self.track(Text(
             text="-",
             origin=(0, 0),
-            position=(-0.145, -0.392, -0.40),
+            position=(bx - 0.14, -0.392, -0.40),
             scale=1.25,
             color=color.white,
             font=FONT_PARTY_CONFETTI,
@@ -1614,7 +1618,7 @@ class MenuSelect2DScene(BaseScene):
         self._boss_val_txt = self.track(Text(
             text=str(self._boss_count),
             origin=(0, 0),
-            position=(0.0, -0.392, -0.40),
+            position=(bx, -0.392, -0.40),
             scale=1.22,
             color=color.white,
             font=FONT_PARTY_CONFETTI,
@@ -1622,8 +1626,8 @@ class MenuSelect2DScene(BaseScene):
         self._boss_plus_btn = self.track(Entity(
             parent=camera.ui,
             model="quad",
-            position=(0.145, -0.392, -0.38),
-            scale=(0.075, 0.062),
+            position=(bx + 0.14, -0.392, -0.38),
+            scale=(0.072, 0.062),
             color=color.rgba(*color_rgb(56, 168, 76, 245)),
             shader=unlit_shader,
             collider="box",
@@ -1631,8 +1635,49 @@ class MenuSelect2DScene(BaseScene):
         self.track(Text(
             text="+",
             origin=(0, 0),
-            position=(0.145, -0.392, -0.40),
+            position=(bx + 0.14, -0.392, -0.40),
             scale=1.25,
+            color=color.white,
+            font=FONT_PARTY_CONFETTI,
+        ))
+
+        # Minigame Shuffle setting: Structured (FFA/2v2/1v3) vs All (any non-boss minigame)
+        sx = 0.255
+        cur_shuf = str(getattr(state, "scramble_mg_shuffle", "structured") or "structured").lower()
+        if cur_shuf not in ("structured", "all"):
+            cur_shuf = "structured"
+        self._mg_shuffle_mode = cur_shuf
+        self.track(Entity(
+            parent=camera.ui,
+            model="quad",
+            position=(sx, -0.37, -0.34),
+            scale=(0.44, 0.125),
+            color=color.rgba(*color_rgb(38, 22, 66, 232)),
+            shader=unlit_shader,
+        ))
+        self.track(Text(
+            text="MINIGAME SHUFFLE  [X]",
+            origin=(0, 0),
+            position=(sx, -0.335, -0.38),
+            scale=0.64,
+            color=color.rgba(*color_rgb(138, 228, 255)),
+            font=FONT_PARTY_CONFETTI,
+        ))
+        btn_rgb = (56, 168, 76, 245) if self._mg_shuffle_mode == "all" else (62, 114, 198, 245)
+        self._shuffle_toggle_btn = self.track(Entity(
+            parent=camera.ui,
+            model="quad",
+            position=(sx, -0.392, -0.38),
+            scale=(0.33, 0.062),
+            color=color.rgba(*color_rgb(*btn_rgb)),
+            shader=unlit_shader,
+            collider="box",
+        ))
+        self._shuffle_val_txt = self.track(Text(
+            text="ALL (NO BOSSES)" if self._mg_shuffle_mode == "all" else "STRUCTURED",
+            origin=(0, 0),
+            position=(sx, -0.392, -0.40),
+            scale=0.80,
             color=color.white,
             font=FONT_PARTY_CONFETTI,
         ))
@@ -1664,6 +1709,7 @@ class MenuSelect2DScene(BaseScene):
                     "type": "mp_launch",
                     "game_id": "ScrambleMapTest",
                     "boss_count": int(state.scramble_bosses_total),
+                    "mg_shuffle": str(getattr(state, "scramble_mg_shuffle", "structured")),
                 })
             setattr(state.StoredValues.GameValues, "SelectedMap", "ScrambleMapTest")
             setattr(state.StoredValues.GameValues, "SelectedMapName", "Scramble Island")
@@ -1728,6 +1774,17 @@ class MenuSelect2DScene(BaseScene):
             self.tweens.add(blk, "FadeInBlack", 0.0, 1.0, 0.75, "linear",
                             setter=lambda v: setattr(blk, "alpha", v))
             self.tweens.after(0.75, lambda: self.manager.change_scene("SwiftAscend"))
+            return
+        if game_id in ("Deh Touch!", "DehTouch"):
+            self._entering_minigame = True
+            if self._mp_active and net_manager.mode == "host":
+                net_manager.broadcast_or_send(payload)
+            state.StoredValues.MinigameSelect = "DehTouch"
+            blk = self._make_ui_sprite(TEX_FADE_BLACK, 400, 240, 1440, 1220, z=-0.95)
+            blk.alpha = 0.0
+            self.tweens.add(blk, "FadeInBlack", 0.0, 1.0, 0.75, "linear",
+                            setter=lambda v: setattr(blk, "alpha", v))
+            self.tweens.after(0.75, lambda: self.manager.change_scene("DehTouch"))
             return
         if game_id in ("Solo Desert Dash", "Unnamed 1v3", "Unnamed1v3"):
             self._entering_minigame = True
@@ -1889,6 +1946,17 @@ class MenuSelect2DScene(BaseScene):
                     state.scramble_bosses_total = self._boss_count
                     if self._boss_val_txt is not None:
                         self._boss_val_txt.text = str(self._boss_count)
+                elif mtype == "mp_mg_shuffle" and net_manager.mode == "client":
+                    mode_s = str(m.get("mode", "structured") or "structured").lower()
+                    if mode_s not in ("structured", "all"):
+                        mode_s = "structured"
+                    self._mg_shuffle_mode = mode_s
+                    state.scramble_mg_shuffle = mode_s
+                    if self._shuffle_val_txt is not None:
+                        self._shuffle_val_txt.text = "ALL (NO BOSSES)" if mode_s == "all" else "STRUCTURED"
+                    if self._shuffle_toggle_btn is not None:
+                        btn_rgb = (56, 168, 76, 245) if mode_s == "all" else (62, 114, 198, 245)
+                        self._shuffle_toggle_btn.color = color.rgba(*color_rgb(*btn_rgb))
                 elif mtype == "mp_launch" and net_manager.mode == "client":
                     if "solo_slot" in m:
                         state.mg_1v3_solo_slot = max(1, min(4, int(m.get("solo_slot", 1))))
@@ -1899,6 +1967,10 @@ class MenuSelect2DScene(BaseScene):
                         self._boss_count = max(1, min(5, int(m.get("boss_count", 3))))
                         state.scramble_bosses_total = self._boss_count
                         state.scramble_bosses_defeated = 0
+                    if "mg_shuffle" in m:
+                        mode_s = str(m.get("mg_shuffle", "structured") or "structured").lower()
+                        self._mg_shuffle_mode = mode_s if mode_s in ("structured", "all") else "structured"
+                        state.scramble_mg_shuffle = self._mg_shuffle_mode
                     self._launch_minigame(
                         str(m.get("game_id", "You win some..")),
                         style=str(m.get("style", "FFA")),
@@ -2231,6 +2303,24 @@ class MenuSelect2DScene(BaseScene):
                             self._boss_val_txt.text = str(new_bc)
                         if self._mp_active and net_manager.mode == "host":
                             net_manager.broadcast_or_send({"type": "mp_boss_count", "count": new_bc})
+                # Minigame Shuffle toggle (click button or press X)
+                toggle_shuffle = False
+                if can_edit_boss:
+                    if self._shuffle_toggle_btn is not None and self._shuffle_toggle_btn.hovered and just_clicked:
+                        toggle_shuffle = True
+                    elif inp.button_just_pressed(1, "X"):
+                        toggle_shuffle = True
+                if toggle_shuffle:
+                    new_mode = "all" if self._mg_shuffle_mode != "all" else "structured"
+                    self._mg_shuffle_mode = new_mode
+                    state.scramble_mg_shuffle = new_mode
+                    if self._shuffle_val_txt is not None:
+                        self._shuffle_val_txt.text = "ALL (NO BOSSES)" if new_mode == "all" else "STRUCTURED"
+                    if self._shuffle_toggle_btn is not None:
+                        btn_rgb = (56, 168, 76, 245) if new_mode == "all" else (62, 114, 198, 245)
+                        self._shuffle_toggle_btn.color = color.rgba(*color_rgb(*btn_rgb))
+                    if self._mp_active and net_manager.mode == "host":
+                        net_manager.broadcast_or_send({"type": "mp_mg_shuffle", "mode": new_mode})
                 if len(self.map_buttons) > 1:
                     if inp.axis_pushed_once(1, "Left"):
                         self.map_cursor_idx = (self.map_cursor_idx - 1) % len(self.map_buttons)

@@ -33,6 +33,22 @@ _LAUNCH_TOTAL_DUR = 0.92
 # Minigame-specific controls & rules.
 # If "split": True, renders left/right columns aligned to the panel's built-in center divider!
 MINIGAME_INFO: dict[str, dict[str, Any]] = {
+    "DehTouch": {
+        "title": "DEH TOUCH!",
+        "split": False,
+        "controls": (
+            "Move: Left Stick / WASD / Arrows\n"
+            "Jump: A / Space\n"
+            "Sink in Water (Runners): Hold X / Shift / Click\n"
+            "Turn Camera: Right Stick / Q & E"
+        ),
+        "rules": (
+            "Classic tag! One random player starts as DEH\n"
+            "(Snomba). Tag runners to pass DEH to them!\n"
+            "Runners can briefly sink underwater to dodge.\n"
+            "Longest time NOT being DEH wins!"
+        ),
+    },
     "MiniGames": {
         "title": "DESERT DASH",
         "split": False,
