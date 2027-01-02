@@ -13,18 +13,34 @@ RESOLUTION_SIZES: dict[str, tuple[int, int]] = {
     "4:3": (800, 600),
 }
 _UI_REF_ASPECT = 1.667  # Reference 800x480 design span
+_UI_BASE_SCALE: tuple[float, float, float] | None = None
 
 
 def sync_ui_scale(forced_aspect: float | None = None) -> None:
     """Auto-fit camera.ui uniformly on narrower displays (e.g. FlipX 4:3) so nothing clips."""
+    global _UI_BASE_SCALE
     try:
         from ursina import camera
+        if getattr(camera, "ui", None) is None:
+            return
+        if _UI_BASE_SCALE is None:
+            sx, sy, sz = (
+                float(camera.ui.scale_x),
+                float(camera.ui.scale_y),
+                float(camera.ui.scale_z),
+            )
+            if sx <= 1e-4 or sy <= 1e-4:
+                return
+            _UI_BASE_SCALE = (sx, sy, sz if abs(sz) > 1e-4 else 1.0)
         ar = float(forced_aspect) if forced_aspect is not None else float(camera.aspect_ratio)
         if ar <= 0.1:
             return
         fit = min(1.0, ar / _UI_REF_ASPECT)
-        if abs(camera.ui.scale_x - fit) > 1e-4 or abs(camera.ui.scale_y - fit) > 1e-4:
-            camera.ui.scale = (fit, fit, 1.0)
+        target_x = _UI_BASE_SCALE[0] * fit
+        target_y = _UI_BASE_SCALE[1] * fit
+        target_z = _UI_BASE_SCALE[2]
+        if abs(camera.ui.scale_x - target_x) > 1e-4 or abs(camera.ui.scale_y - target_y) > 1e-4:
+            camera.ui.scale = (target_x, target_y, target_z)
     except Exception:
         pass
 
