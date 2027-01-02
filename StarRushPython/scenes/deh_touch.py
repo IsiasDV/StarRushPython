@@ -75,9 +75,9 @@ RUNNER_SPEED = 10.6
 DEH_SPEED = 11.5
 WATER_SPEED_MULT = 0.84
 DIVE_SPEED_MULT = 0.72
-DIVE_MAX_TIME = 1.65
-DIVE_RECHARGE_RATE = 0.75
-DIVE_LOCKOUT = 0.65
+DIVE_MAX_TIME = 1.0
+DIVE_RECHARGE_RATE = 1.0 / 3.0  # 3.0s full refresh
+DIVE_LOCKOUT = 3.0
 DIVE_SINK_DEPTH = 1.35
 TAG_RADIUS = 2.15
 TAG_COOLDOWN = 1.45
@@ -152,6 +152,8 @@ class DehTouchScene(BaseScene):
         self._cam_cur_look: Vec3 = Vec3(0.0, 2.5, 0.0)
         self._intro_t: float = 0.0
         self._map_ent: Entity | None = None
+        self._tri_grid: dict[tuple[int, int], list[tuple[tuple[float,float,float], tuple[float,float,float], tuple[float,float,float]]]] = {}
+        self._tri_cell: float = 2.5
         self._liquid_ent: Entity | None = None
         self._players: list[DTPlayer] = []
         self._music: Audio | None = None
@@ -185,14 +187,116 @@ class DehTouchScene(BaseScene):
         except Exception:
             pass
 
+    def _build_height_sampler(self) -> None:
+        """Extract exact world-space triangles from CerebralSectionA GeomNodes into a 2D XZ grid."""
+        self._tri_grid.clear()
+        if self._map_ent is None:
+            return
+        try:
+            from panda3d.core import GeomVertexReader, NodePath
+            root_np = NodePath.any_path(self._map_ent)
+            cell = self._tri_cell
+            tri_count = 0
+            for gnp in self._map_ent.findAllMatches("**/+GeomNode"):
+                mat = gnp.getMat(root_np)
+                gnode = gnp.node()
+                for gi in range(gnode.getNumGeoms()):
+                    geom = gnode.getGeom(gi)
+                    vdata = geom.getVertexData()
+                    if not vdata.hasColumn("vertex"):
+                        continue
+                    reader = GeomVertexReader(vdata, "vertex")
+                    verts: list[tuple[float, float, float]] = []
+                    while not reader.isAtEnd():
+                        pt = mat.xformPoint(reader.getData3f())
+                        verts.append((float(pt.x), float(pt.y), float(pt.z)))
+                    for pi in range(geom.getNumPrimitives()):
+                        prim = geom.getPrimitive(pi).decompose()
+                        for k in range(prim.getNumPrimitives()):
+                            s = prim.getPrimitiveStart(k)
+                            e = prim.getPrimitiveEnd(k)
+                            if e - s < 3:
+                                continue
+                            i0 = prim.getVertex(s)
+                            i1 = prim.getVertex(s + 1)
+                            i2 = prim.getVertex(s + 2)
+                            if i0 >= len(verts) or i1 >= len(verts) or i2 >= len(verts):
+                                continue
+                            a, b, c = verts[i0], verts[i1], verts[i2]
+                            min_x = min(a[0], b[0], c[0])
+                            max_x = max(a[0], b[0], c[0])
+                            min_z = min(a[2], b[2], c[2])
+                            max_z = max(a[2], b[2], c[2])
+                            if abs(min_x) > 80.0 or abs(max_x) > 80.0 or abs(min_z) > 80.0 or abs(max_z) > 80.0:
+                                continue
+                            # Skip near-vertical walls when building walkable surface grid
+                            ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+                            vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+                            nx = uy * vz - uz * vy
+                            ny = uz * vx - ux * vz
+                            nz = ux * vy - uy * vx
+                            nl = math.sqrt(nx * nx + ny * ny + nz * nz)
+                            if nl < 1e-6 or abs(ny) / nl < 0.25:
+                                continue
+                            tri = (a, b, c)
+                            cx0, cx1 = int(math.floor(min_x / cell)), int(math.floor(max_x / cell))
+                            cz0, cz1 = int(math.floor(min_z / cell)), int(math.floor(max_z / cell))
+                            for cx in range(cx0, cx1 + 1):
+                                for cz in range(cz0, cz1 + 1):
+                                    self._tri_grid.setdefault((cx, cz), []).append(tri)
+                            tri_count += 1
+        except Exception:
+            pass
+
+    @staticmethod
+    def _tri_height_xz(
+        x: float,
+        z: float,
+        a: tuple[float, float, float],
+        b: tuple[float, float, float],
+        c: tuple[float, float, float],
+    ) -> float | None:
+        v0x, v0z = c[0] - a[0], c[2] - a[2]
+        v1x, v1z = b[0] - a[0], b[2] - a[2]
+        v2x, v2z = x - a[0], z - a[2]
+        denom = v0x * v1z - v1x * v0z
+        if abs(denom) < 1e-7:
+            return None
+        inv = 1.0 / denom
+        u = (v2x * v1z - v1x * v2z) * inv
+        v = (v0x * v2z - v2x * v0z) * inv
+        if u >= -0.02 and v >= -0.02 and (u + v) <= 1.02:
+            w = 1.0 - u - v
+            return w * a[1] + v * b[1] + u * c[1]
+        return None
+
     def _sample_ground_y(self, x: float, z: float, ref_y: float = 12.0) -> float:
-        """Raycast down against the CerebralSectionA mesh; fall back to water/floor."""
+        """Exact triangle-grid ground height at (x, z); falls back to raycast or water level."""
+        if self._tri_grid:
+            cx = int(math.floor(x / self._tri_cell))
+            cz = int(math.floor(z / self._tri_cell))
+            tris = self._tri_grid.get((cx, cz))
+            if tris:
+                best_y: float | None = None
+                highest_any: float | None = None
+                for a, b, c in tris:
+                    hy = self._tri_height_xz(x, z, a, b, c)
+                    if hy is None:
+                        continue
+                    if highest_any is None or hy > highest_any:
+                        highest_any = hy
+                    if hy <= ref_y + 4.0 and (best_y is None or hy > best_y):
+                        best_y = hy
+                if best_y is not None:
+                    return best_y
+                if highest_any is not None:
+                    return highest_any
         if self._map_ent is not None:
             try:
                 hit = raycast(
-                    origin=Vec3(x, max(ref_y + 6.0, 14.0), z),
+                    origin=Vec3(x, max(ref_y + 6.0, 18.0), z),
                     direction=Vec3(0.0, -1.0, 0.0),
-                    distance=38.0,
+                    distance=42.0,
                     ignore=tuple(p.root for p in self._players),
                     traverse_target=self._map_ent,
                 )
@@ -220,6 +324,7 @@ class DehTouchScene(BaseScene):
         except Exception:
             pass
         apply_scene_color_grade(self._map_ent, "default")
+        self._build_height_sampler()
 
         # Matching liquid mesh (CerebralSectionA-Liquid.glb) at identical origin/scale
         self._liquid_ent = self.track(Entity(
@@ -398,7 +503,7 @@ class DehTouchScene(BaseScene):
         self._dive_lbl.visible = False
 
         self._hint_txt = self.track(Text(
-            text="Move: Stick/WASD  •  Jump: A/Space  •  Sink in Water: X/Shift  •  Cam: Q/E",
+            text="Move: Stick/WASD  |  Jump: A/Space  |  Sink (1s): X/Shift  |  Cam: Q/E",
             origin=(0, 0),
             position=(0.0, -0.445, -0.14),
             scale=0.68,
@@ -418,7 +523,7 @@ class DehTouchScene(BaseScene):
                 p.toad.root.visible = False
                 p.snomba.root.visible = True
                 p.deh_ring.visible = True
-                p.tag_txt.text = f"P{p.slot + 1} • DEH!"
+                p.tag_txt.text = f"P{p.slot + 1} [DEH]"
                 p.tag_txt.color = color.rgba(*color_rgb(255, 86, 56))
                 p.tag_txt.scale = 8.4
                 if play_fx:
@@ -493,7 +598,7 @@ class DehTouchScene(BaseScene):
         lp = self._players[self._local_slot % len(self._players)]
         if self._phase == "INTRO":
             ang = self._intro_t * 0.65
-            orbit_pos = Vec3(math.sin(ang) * 32.0, 21.0, math.cos(ang) * 32.0)
+            orbit_pos = Vec3(math.sin(ang) * (ARENA_BOUND - 1.8), 21.0, math.cos(ang) * (ARENA_BOUND - 1.8))
             orbit_look = Vec3(0.0, 2.2, 0.0)
             t = min(1.0, self._intro_t / 1.8)
             ease = t * t * (3.0 - 2.0 * t)
@@ -507,32 +612,35 @@ class DehTouchScene(BaseScene):
             return
 
         arm_len = 11.5
-        pivot = lp.pos + Vec3(0.0, 2.1, 0.0)
+        cam_bound = ARENA_BOUND - 1.6
+        pivot = lp.pos + Vec3(0.0, 2.25, 0.0)
         rad = math.radians(self._cam_yaw)
-        back_dir = Vec3(-math.sin(rad), 0.34, -math.cos(rad)).normalized()
-        ideal_pos = pivot + back_dir * arm_len
+        back_dir = Vec3(-math.sin(rad), 0.38, -math.cos(rad)).normalized()
+        safe_d = arm_len
 
-        if self._map_ent is not None:
-            try:
-                hit = raycast(
-                    origin=pivot,
-                    direction=back_dir,
-                    distance=arm_len,
-                    ignore=tuple(p.root for p in self._players),
-                    traverse_target=self._map_ent,
-                )
-                if hit.hit and hit.world_point is not None:
-                    safe_d = max(2.8, float(hit.distance) - 0.85)
-                    ideal_pos = pivot + back_dir * safe_d
-            except Exception:
-                pass
+        # Spring-arm terrain clearance march so camera never clips under pink hills
+        for frac in (0.25, 0.42, 0.58, 0.74, 0.88, 1.0):
+            test_p = pivot + back_dir * (arm_len * frac)
+            tx = max(-cam_bound, min(cam_bound, test_p.x))
+            tz = max(-cam_bound, min(cam_bound, test_p.z))
+            tgy = self._sample_ground_y(tx, tz, test_p.y + 6.0)
+            if test_p.y < tgy + 1.6:
+                safe_d = max(3.6, arm_len * max(0.28, frac - 0.14))
+                break
 
-        if ideal_pos.y < WATER_Y + 1.0:
-            ideal_pos.y = WATER_Y + 1.0
+        ideal_pos = pivot + back_dir * safe_d
+        ideal_pos.x = max(-cam_bound, min(cam_bound, ideal_pos.x))
+        ideal_pos.z = max(-cam_bound, min(cam_bound, ideal_pos.z))
+        cam_gy = self._sample_ground_y(ideal_pos.x, ideal_pos.z, ideal_pos.y + 8.0)
+        min_cam_y = max(cam_gy + 2.35, WATER_Y + 1.75)
+        if ideal_pos.y < min_cam_y:
+            ideal_pos.y = min_cam_y
 
         k_pos = min(1.0, dt * 8.5)
         k_look = min(1.0, dt * 11.0)
         self._cam_cur_pos = lerp(self._cam_cur_pos, ideal_pos, k_pos)
+        self._cam_cur_pos.x = max(-cam_bound, min(cam_bound, self._cam_cur_pos.x))
+        self._cam_cur_pos.z = max(-cam_bound, min(cam_bound, self._cam_cur_pos.z))
         target_look = lp.pos + Vec3(0.0, 1.65, 0.0)
         self._cam_cur_look = lerp(self._cam_cur_look, target_look, k_look)
         camera.position = self._cam_cur_pos
@@ -661,11 +769,11 @@ class DehTouchScene(BaseScene):
         if p.dive_lockout > 0.0:
             p.dive_lockout = max(0.0, p.dive_lockout - dt)
 
-        can_dive = (not p.is_deh) and p.in_water and (p.dive_lockout <= 0.0) and (p.dive_energy > 0.05)
+        can_dive = (not p.is_deh) and p.in_water and (p.dive_lockout <= 0.0) and (p.dive_energy > 0.02)
         if can_dive and dive_req:
             p.diving = True
             p.dive_energy = max(0.0, p.dive_energy - dt)
-            if p.dive_energy <= 0.01:
+            if p.dive_energy <= 0.0:
                 p.diving = False
                 p.dive_lockout = DIVE_LOCKOUT
         else:
@@ -782,7 +890,7 @@ class DehTouchScene(BaseScene):
             )
         for p in self._players:
             if p.slot < len(self._score_txts):
-                mark = " ★DEH" if p.is_deh else ""
+                mark = " [DEH]" if p.is_deh else ""
                 self._score_txts[p.slot].text = f"P{p.slot + 1}: {p.safe_time:0.1f}s{mark}"
 
         lp = self._players[self._local_slot % len(self._players)]
@@ -800,6 +908,11 @@ class DehTouchScene(BaseScene):
             )
         if self._dive_lbl is not None:
             self._dive_lbl.visible = show_dive
+            if show_dive:
+                if lp.dive_lockout > 0.0:
+                    self._dive_lbl.text = f"REFRESHING  ({lp.dive_lockout:0.1f}s)"
+                else:
+                    self._dive_lbl.text = "HIDE UNDERWATER  [Hold X / Shift - 1s]"
 
     def _trigger_finish(self) -> None:
         if self._finished_sent:
