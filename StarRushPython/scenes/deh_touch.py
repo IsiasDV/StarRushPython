@@ -28,6 +28,7 @@ from ursina import (
     Vec3,
     camera,
     color,
+    held_keys,
     lerp,
     mouse,
     raycast,
@@ -158,6 +159,7 @@ class DehTouchScene(BaseScene):
         self._results: ResultsScreenPreset | None = None
         self._finished_sent: bool = False
         self._exiting: bool = False
+        self._prev_space: bool = False
         # HUD
         self._timer_txt: Text | None = None
         self._deh_banner: Text | None = None
@@ -430,8 +432,8 @@ class DehTouchScene(BaseScene):
             self._play_sfx(SFX_SNOMBA_ATTACK, 0.78)
             self._play_sfx(SFX_SNOMBA_HURT, 0.55)
 
-    def on_enter(self, **kwargs: Any) -> None:
-        super().on_enter(**kwargs)
+    def on_enter(self) -> None:
+        super().on_enter()
         self._mp_active = (net_manager.mode in ("host", "client"))
         self._local_slot = int(net_manager.local_slot) if self._mp_active else 0
         self._phase = "INTRO"
@@ -442,6 +444,7 @@ class DehTouchScene(BaseScene):
         self._net_accum = 0.0
         self._finished_sent = False
         self._exiting = False
+        self._prev_space = False
 
         self._build_arena()
         self._build_players()
@@ -496,14 +499,12 @@ class DehTouchScene(BaseScene):
             self._cam_cur_look = lerp(orbit_look, target_look, ease)
             return
 
-        # Smooth spring-arm follow behind local player
         arm_len = 11.5
         pivot = lp.pos + Vec3(0.0, 2.1, 0.0)
         rad = math.radians(self._cam_yaw)
         back_dir = Vec3(-math.sin(rad), 0.34, -math.cos(rad)).normalized()
         ideal_pos = pivot + back_dir * arm_len
 
-        # Spring-arm occlusion raycast against CerebralSectionA map geometry
         if self._map_ent is not None:
             try:
                 hit = raycast(
@@ -519,7 +520,6 @@ class DehTouchScene(BaseScene):
             except Exception:
                 pass
 
-        # Keep camera above liquid surface
         if ideal_pos.y < WATER_Y + 1.0:
             ideal_pos.y = WATER_Y + 1.0
 
@@ -532,30 +532,18 @@ class DehTouchScene(BaseScene):
         camera.look_at(self._cam_cur_look)
 
     def _read_local_input(self, inp: Any) -> tuple[float, float, bool, bool, float]:
-        # Camera yaw turn (Q/E or Right Stick X)
+        # Camera yaw turn (Q/E)
         turn = 0.0
-        try:
-            if inp.is_key_held("q"):
-                turn -= 1.0
-            if inp.is_key_held("e"):
-                turn += 1.0
-            rs = inp.right_stick_x(1) if hasattr(inp, "right_stick_x") else 0.0
-            if abs(rs) > 0.2:
-                turn += float(rs)
-        except Exception:
-            pass
+        if held_keys.get("q", 0):
+            turn -= 1.0
+        if held_keys.get("e", 0):
+            turn += 1.0
 
-        mx = 0.0
-        mz = 0.0
+        # Movement from InputHandler (supports controller stick + d-pad + WASD/Arrows)
+        mx, mz = 0.0, 0.0
         try:
-            if inp.is_held(1, "Left"):
-                mx -= 1.0
-            if inp.is_held(1, "Right"):
-                mx += 1.0
-            if inp.is_held(1, "Up"):
-                mz += 1.0
-            if inp.is_held(1, "Down"):
-                mz -= 1.0
+            mv = inp.get_move_vector(1)
+            mx, mz = float(mv[0]), float(mv[1])
         except Exception:
             pass
         mag = math.hypot(mx, mz)
@@ -563,14 +551,24 @@ class DehTouchScene(BaseScene):
             mx /= mag
             mz /= mag
 
+        # Jump (A / Space edge)
+        space_now = bool(held_keys.get("space", 0))
+        space_just = space_now and (not self._prev_space)
+        self._prev_space = space_now
         jump = False
+        try:
+            jump = bool(inp.button_just_pressed(1, "A") or space_just)
+        except Exception:
+            jump = space_just
+
+        # Dive / sink underwater (hold X / Shift / Click)
         dive = False
         try:
-            jump = bool(inp.button_just_pressed(1, "A") or inp.is_key_just_pressed("space"))
             dive = bool(
-                inp.is_held(1, "X")
-                or inp.is_key_held("shift")
-                or inp.is_key_held("left shift")
+                inp.button_pressed(1, "X")
+                or held_keys.get("shift", 0)
+                or held_keys.get("left shift", 0)
+                or held_keys.get("right shift", 0)
                 or mouse.left
             )
         except Exception:
@@ -713,6 +711,7 @@ class DehTouchScene(BaseScene):
             sn_anim = "walk" if moving else "idle"
             try:
                 p.snomba.play_anim(sn_anim, loop=True)
+                p.snomba.update_anim_loop(dt)
             except Exception:
                 pass
         else:
@@ -734,6 +733,10 @@ class DehTouchScene(BaseScene):
                 p.toad.play_anim(desired, loop=(desired != "jump"))
             except Exception:
                 pass
+        try:
+            p.toad.update_anim_loop(dt)
+        except Exception:
+            pass
 
     def _check_tags(self) -> None:
         if self._tag_global_cd > 0.0:
@@ -847,7 +850,7 @@ class DehTouchScene(BaseScene):
     def _poll_network(self) -> None:
         if not self._mp_active:
             return
-        for msg in net_manager.poll():
+        for msg in net_manager.poll_messages():
             mtype = str(msg.get("type", ""))
             if mtype == "dt_init" and net_manager.mode == "client":
                 self._apply_deh_visuals(int(msg.get("deh_slot", 0)), play_fx=False)
@@ -896,6 +899,9 @@ class DehTouchScene(BaseScene):
                 scores = [float(x) for x in msg.get("scores", [0.0] * 4)]
                 winners = [int(x) for x in msg.get("winners", [])]
                 self._show_results(scores, winners)
+            elif mtype == "mp_replay" and net_manager.mode == "client":
+                setattr(state, "_skip_pre_mg_once", True)
+                self.manager.change_scene("DehTouch")
             elif mtype == "phase" and net_manager.mode == "client":
                 ph = str(msg.get("phase", ""))
                 if ph == "EXIT":
@@ -911,18 +917,25 @@ class DehTouchScene(BaseScene):
                         setattr(state, "scramble_duel_winner_slot", w_list[0])
                     self.manager.change_scene("ScrambledGames")
 
-    def update(self, dt: float, inp: Any) -> None:
+    def update(self, dt: float) -> None:
         dt = min(dt, 0.05)
-        super().update(dt, inp)
+        inp = self.manager.input
+        super().update(dt)
         self._poll_network()
 
         if self._phase == "RESULTS":
             if self._results is not None and not self._exiting:
                 action = self._results.update(dt, inp)
-                if action == "exit_mg":
+                if action == "RETURN_MG":
                     self._exiting = True
                     ResultsScreenPreset.exit_to_minigame_select(self.manager)
-                elif action == "next":
+                elif action == "REPLAY":
+                    self._exiting = True
+                    setattr(state, "_skip_pre_mg_once", True)
+                    if self._mp_active and net_manager.mode == "host":
+                        net_manager.broadcast_or_send({"type": "mp_replay"})
+                    self.manager.change_scene("DehTouch")
+                elif action == "NEXT":
                     self._exiting = True
                     scores = [round(p.safe_time, 2) for p in self._players]
                     best = max(scores) if scores else 0.0
@@ -939,8 +952,13 @@ class DehTouchScene(BaseScene):
                             "winners": winners,
                         })
                     self.manager.change_scene("ScrambledGames")
-                elif action == "exit":
+                elif action == "EXIT":
                     self._exiting = True
+                    ResultsScreenPreset.exit_to_mode_select(self.manager)
+                elif action == "EXIT_LOBBY":
+                    self._exiting = True
+                    if self._mp_active:
+                        net_manager.broadcast_or_send({"type": "exit_lobby"})
                     ResultsScreenPreset.exit_to_mode_select(self.manager)
             return
 
