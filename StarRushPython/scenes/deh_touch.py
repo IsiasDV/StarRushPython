@@ -54,6 +54,7 @@ from external_events.character_instruction import resolve_player_model_key
 from model_utils import (
     AnimatedToad,
     TOAD_FACE_YAW_OFFSET,
+    aim_camera_level,
     apply_scene_color_grade,
     setup_scene_lighting,
 )
@@ -193,12 +194,11 @@ class DehTouchScene(BaseScene):
         if self._map_ent is None:
             return
         try:
-            from panda3d.core import GeomVertexReader, NodePath
-            root_np = NodePath.any_path(self._map_ent)
+            from panda3d.core import GeomVertexReader
             cell = self._tri_cell
             tri_count = 0
             for gnp in self._map_ent.findAllMatches("**/+GeomNode"):
-                mat = gnp.getMat(root_np)
+                mat = gnp.getMat(self._map_ent)
                 gnode = gnp.node()
                 for gi in range(gnode.getNumGeoms()):
                     geom = gnode.getGeom(gi)
@@ -245,8 +245,9 @@ class DehTouchScene(BaseScene):
                                 for cz in range(cz0, cz1 + 1):
                                     self._tri_grid.setdefault((cx, cz), []).append(tri)
                             tri_count += 1
-        except Exception:
-            pass
+            print(f"[DehTouch] Height grid ready: {tri_count} walkable tris, {len(self._tri_grid)} cells", flush=True)
+        except Exception as exc:
+            print(f"[DehTouch] Height grid error: {exc}", flush=True)
 
     @staticmethod
     def _tri_height_xz(
@@ -319,10 +320,7 @@ class DehTouchScene(BaseScene):
             scale=MAP_SCALE,
             double_sided=True,
         ))
-        try:
-            self._map_ent.collider = "mesh"
-        except Exception:
-            pass
+        # Walkable ground collision is handled by _build_height_sampler() (no degenerate Panda3D CollisionPolygon errors).
         apply_scene_color_grade(self._map_ent, "default")
         self._build_height_sampler()
 
@@ -358,7 +356,7 @@ class DehTouchScene(BaseScene):
             char_key = resolve_player_model_key(raw_char) or default_chars[slot]
             model_path = MODEL_CHARACTERS.get(char_key, MODEL_CHARACTERS["RedToad"])
             sp = SPAWN_POINTS[slot % len(SPAWN_POINTS)]
-            gy = self._sample_ground_y(sp.x, sp.z, sp.y)
+            gy = self._sample_ground_y(sp.x, sp.z, 25.0)
             pos = Vec3(sp.x, max(gy, WATER_Y - 0.1), sp.z)
 
             root = self.track(Entity(parent=scene, position=pos))
@@ -580,8 +578,7 @@ class DehTouchScene(BaseScene):
         self._cam_yaw = local_p.cam_yaw if local_p is not None else 0.0
         self._cam_cur_pos = Vec3(0.0, 26.0, -34.0)
         self._cam_cur_look = Vec3(0.0, 2.5, 0.0)
-        camera.position = self._cam_cur_pos
-        camera.look_at(self._cam_cur_look)
+        aim_camera_level(self._cam_cur_pos, self._cam_cur_look)
 
         try:
             mv = float(getattr(settings, "music_volume", 0.55))
@@ -605,10 +602,17 @@ class DehTouchScene(BaseScene):
             arm_rad = math.radians(self._cam_yaw)
             target_pos = lp.pos + Vec3(-math.sin(arm_rad) * 11.5, 5.4, -math.cos(arm_rad) * 11.5)
             target_look = lp.pos + Vec3(0.0, 1.8, 0.0)
-            camera.position = lerp(orbit_pos, target_pos, ease)
-            camera.look_at(lerp(orbit_look, target_look, ease))
-            self._cam_cur_pos = Vec3(camera.position)
-            self._cam_cur_look = lerp(orbit_look, target_look, ease)
+            cam_p = lerp(orbit_pos, target_pos, ease)
+            cam_l = lerp(orbit_look, target_look, ease)
+            cam_bound = ARENA_BOUND - 1.8
+            cam_p.x = max(-cam_bound, min(cam_bound, cam_p.x))
+            cam_p.z = max(-cam_bound, min(cam_bound, cam_p.z))
+            cgy = self._sample_ground_y(cam_p.x, cam_p.z, cam_p.y + 8.0)
+            if cam_p.y < max(cgy + 2.5, WATER_Y + 1.8):
+                cam_p.y = max(cgy + 2.5, WATER_Y + 1.8)
+            self._cam_cur_pos = cam_p
+            self._cam_cur_look = cam_l
+            aim_camera_level(cam_p, cam_l)
             return
 
         arm_len = 11.5
@@ -641,10 +645,13 @@ class DehTouchScene(BaseScene):
         self._cam_cur_pos = lerp(self._cam_cur_pos, ideal_pos, k_pos)
         self._cam_cur_pos.x = max(-cam_bound, min(cam_bound, self._cam_cur_pos.x))
         self._cam_cur_pos.z = max(-cam_bound, min(cam_bound, self._cam_cur_pos.z))
+        cur_cgy = self._sample_ground_y(self._cam_cur_pos.x, self._cam_cur_pos.z, self._cam_cur_pos.y + 8.0)
+        cur_min_y = max(cur_cgy + 2.35, WATER_Y + 1.75)
+        if self._cam_cur_pos.y < cur_min_y:
+            self._cam_cur_pos.y = cur_min_y
         target_look = lp.pos + Vec3(0.0, 1.65, 0.0)
         self._cam_cur_look = lerp(self._cam_cur_look, target_look, k_look)
-        camera.position = self._cam_cur_pos
-        camera.look_at(self._cam_cur_look)
+        aim_camera_level(self._cam_cur_pos, self._cam_cur_look)
 
     def _read_local_input(self, inp: Any) -> tuple[float, float, bool, bool, float]:
         # Camera yaw turn (Q/E)
@@ -1085,6 +1092,10 @@ class DehTouchScene(BaseScene):
         wx, wz, jump, dive, cam_turn = self._read_local_input(inp)
         if abs(cam_turn) > 0.01:
             self._cam_yaw = (self._cam_yaw + cam_turn * 115.0 * dt) % 360.0
+        elif self._phase == "PLAY" and self._players and math.hypot(wx, wz) > 0.15:
+            lp_f = self._players[self._local_slot % len(self._players)]
+            diff_y = (lp_f.yaw - self._cam_yaw + 180.0) % 360.0 - 180.0
+            self._cam_yaw = (self._cam_yaw + diff_y * min(1.0, dt * 1.4)) % 360.0
 
         if self._phase == "INTRO":
             self._intro_t += dt
