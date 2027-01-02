@@ -204,7 +204,7 @@ class DehTouchScene(BaseScene):
 
     def _build_arena(self) -> None:
         window.color = color.rgba(*color_rgb(92, 168, 224))
-        for ent in setup_scene_lighting("default"):
+        for ent in setup_scene_lighting("sunny_day"):
             self.track(ent)
 
         # Solid terrain (CerebralSectionA.glb)
@@ -236,18 +236,21 @@ class DehTouchScene(BaseScene):
             pass
 
     def _build_players(self) -> None:
-        slots_info = state.StoredValues.PlayerSlots
+        pid = state.PlayerIdentification
+        assigns = [pid.AssignP1, pid.AssignP2, pid.AssignP3, pid.AssignP4]
         chars = [
             state.StoredValues.CharacterPlayers.CharacterP1,
             state.StoredValues.CharacterPlayers.CharacterP2,
             state.StoredValues.CharacterPlayers.CharacterP3,
             state.StoredValues.CharacterPlayers.CharacterP4,
         ]
+        default_chars = ["RedToad", "BlueToad", "GreenToad", "YellowToad"]
         self._players.clear()
         for slot in range(4):
-            role = str(slots_info[slot]) if slot < len(slots_info) else "CPU"
-            raw_char = chars[slot] if slot < len(chars) else "RedToad"
-            char_key = resolve_player_model_key(raw_char)
+            raw_role = str(assigns[slot] or "Computer")
+            role = "CPU" if raw_role.lower() in ("cpu", "computer") else raw_role
+            raw_char = str(chars[slot] or default_chars[slot])
+            char_key = resolve_player_model_key(raw_char) or default_chars[slot]
             model_path = MODEL_CHARACTERS.get(char_key, MODEL_CHARACTERS["RedToad"])
             sp = SPAWN_POINTS[slot % len(SPAWN_POINTS)]
             gy = self._sample_ground_y(sp.x, sp.z, sp.y)
@@ -404,7 +407,9 @@ class DehTouchScene(BaseScene):
         ))
 
     def _apply_deh_visuals(self, deh_slot: int, play_fx: bool = False) -> None:
-        self._deh_slot = int(deh_slot) % 4
+        if not self._players:
+            return
+        self._deh_slot = int(deh_slot) % len(self._players)
         for p in self._players:
             now_deh = (p.slot == self._deh_slot)
             p.is_deh = now_deh
@@ -466,8 +471,8 @@ class DehTouchScene(BaseScene):
         else:
             self._apply_deh_visuals(0, play_fx=False)
 
-        local_p = self._players[self._local_slot % len(self._players)]
-        self._cam_yaw = local_p.cam_yaw
+        local_p = self._players[self._local_slot % len(self._players)] if self._players else None
+        self._cam_yaw = local_p.cam_yaw if local_p is not None else 0.0
         self._cam_cur_pos = Vec3(0.0, 26.0, -34.0)
         self._cam_cur_look = Vec3(0.0, 2.5, 0.0)
         camera.position = self._cam_cur_pos
@@ -481,6 +486,8 @@ class DehTouchScene(BaseScene):
             self._music = None
 
     def _update_spring_arm_camera(self, dt: float) -> None:
+        if not self._players:
+            return
         if not self._players:
             return
         lp = self._players[self._local_slot % len(self._players)]
@@ -992,7 +999,7 @@ class DehTouchScene(BaseScene):
                 for p in self._players:
                     if p.slot == self._local_slot:
                         pmx, pmz, pj, pd = wx, wz, jump, dive
-                    elif p.role == "CPU":
+                    elif str(p.role).lower() in ("cpu", "computer"):
                         pmx, pmz, pj, pd = self._compute_cpu_input(p, dt)
                     else:
                         pmx, pmz, pj, pd = p.net_move_x, p.net_move_z, p.net_jump_req, p.net_dive
